@@ -50,6 +50,7 @@ Só o núcleo conhece os modelos.
 - Os testes montam a pasta de modelos numa pasta temporária e apontam `XDG_TEMPLATES_DIR` para ela. Nenhum teste lê `~/Modelos` nem a pasta pessoal: o teste da descoberta pelo `user-dirs.dirs` esvazia `XDG_TEMPLATES_DIR` e aponta `XDG_CONFIG_HOME` e `HOME` para pastas temporárias.
 - O nome do subteste é em inglês, descreve o comportamento e cita o ID do requisito quando houver: `t.Run("fails with code 8 when the destination exists (FR-CLI-NN)", …)`.
 - Correção de bug começa por um teste de regressão que falha antes da correção.
+- O plugin do neovim tem testes headless, sem framework (DE-29): `nvim --clean --headless -l integrations/nvim/tests/run.lua`, a partir da raiz. Eles compilam o `janus` da árvore; rode-os ao mudar o plugin ou o contrato.
 - Teste manual cria arquivos numa pasta temporária (`janus new --dir`, ou `janus` rodado dentro dela), nunca na raiz do repositório.
 - O yazi e o neovim chamam o `janus` do `PATH`: rode `go install ./cmd/janus` (instala em `~/go/bin`) antes de seguir os roteiros manuais da spec.
 

@@ -31,6 +31,7 @@ O que foi conferido e o que não foi:
 | O Nemo não mostra itens ocultos no menu de modelos | Confirmado pelo autor em 2026-11-09 para a pasta oculta `.git`; o manifesto, também oculto, segue a mesma regra ([[technical-debts\|DT-01]], resolvida) |
 | Bibliotecas e opções citadas em [[#Notas para o plano de implementação]] | As escolhidas foram conferidas na documentação em 2026-11-16: `BurntSushi/toml` 1.6.0 ([[decisions#DE-18 — O manifesto é lido com BurntSushi/toml\|DE-18]]) e as opções do `fzf` 0.74 usadas no campo de nome e na prévia ([[decisions#DE-17 — O campo de nome é o próprio fzf\|DE-17]]) |
 | Como a GLib lê o `user-dirs.dirs` | Código de `glib/gutilsprivate.c` lido em 2026-11-16 ([[decisions#DE-20 — O user-dirs.dirs é lido como a GLib lê\|DE-20]]) |
+| APIs do neovim usadas pelo plugin (`vim.system`, `expand()`, completação do comando, `fnameescape`) | Executadas no neovim 0.12.5, em modo headless, em 2026-11-19, no desenho de [[roadmap\|RM-01.03]]: `complete = 'dir'` expande o argumento antes do plugin ([[decisions#DE-27 — O :Janus completa pastas com uma função própria\|DE-27]]), e o `vim.system` lança um erro do Lua quando o executável não existe ([[decisions#DE-30 — O plugin do neovim avisa nos casos que o contrato não cobre\|DE-30]]). O 0.10 entra nos testes do plugin ([[decisions#DE-29 — O plugin do neovim tem testes headless, sem framework\|DE-29]]) |
 
 ## Problema
 
@@ -90,7 +91,7 @@ janus/
 │   ├── interactive/      ← modo interativo: seletor, campo de nome, prévia
 │   └── testfixture/      ← a pasta de modelos de teste, usada pelos testes dos outros pacotes
 ├── integrations/
-│   ├── nvim/             ← plugin Lua: plugin/janus.lua e lua/janus/init.lua
+│   ├── nvim/             ← plugin Lua (plugin/janus.lua, lua/janus/init.lua), testes e instruções
 │   └── yazi/             ← trecho de keymap.toml e instruções
 ├── docs/                 ← estrutura padrão da casa
 ├── go.mod
@@ -361,17 +362,19 @@ desc = "Novo arquivo a partir de modelo"
 
 ### Neovim: comando `:Janus [pasta]`
 
-Plugin Lua em `integrations/nvim/`, sem dependências além do `janus` no `PATH`. Versão mínima do neovim: 0.10, por causa de `vim.system`.
+Plugin Lua em `integrations/nvim/`, sem dependências além do `janus` no `PATH`. Versão mínima do neovim: 0.10, por causa de `vim.system`. Os requisitos estão em [[nvim|requisitos do neovim]].
 
-- **Estrutura**: `plugin/janus.lua` registra o comando; `lua/janus/init.lua` contém a lógica.
-- **Pasta de destino**: sem argumento, o diretório de trabalho (`getcwd()`). Com argumento, o valor passa por `expand()`, o que permite `:Janus %:h`; se a expansão der vazio, como em um buffer sem nome, vale o diretório de trabalho. O comando completa nomes de pasta.
-- **Seletor**: `vim.ui.select` sobre o resultado de `janus list --json`, mostrando o `id` de cada item, com o título "Modelo".
-- **Nome**: para `ask`, `vim.ui.input` com o título "Nome do arquivo" e `name.suggestion` como valor inicial. Para `fixed`, não pergunta.
-- **Criação**: `janus new <id> --dir <pasta>`, com `--name <nome>` quando houve pergunta.
-- **Sucesso**: abre com `:edit` o caminho devolvido.
-- **Falha**: mostra a mensagem de erro do comando com `vim.notify`, nível de erro, e não tenta de novo. Vale para qualquer código diferente de 0.
-- **Cancelar** o seletor ou o campo de nome não faz nada.
-- **Instalação na máquina do autor**: uma entrada do `lazy.nvim` apontando para a pasta local do plugin.
+- **Estrutura**: `plugin/janus.lua` registra o comando e não carrega a lógica; `lua/janus/init.lua` contém a lógica e só é carregado quando o comando roda.
+- **Pasta de destino**: sem argumento, o diretório de trabalho (`getcwd()`). Com argumento, o valor passa por `expand()`, o que permite `:Janus %:h`; se a expansão der vazio, como em um buffer sem nome, vale o diretório de trabalho. O resultado vira um caminho absoluto. O comando completa nomes de pasta com uma função própria, e não com `complete = 'dir'`, que expandiria o argumento antes do plugin ([[decisions#DE-27 — O :Janus completa pastas com uma função própria|DE-27]]).
+- **Execução**: o `janus` roda de forma síncrona, com `vim.system(…):wait()` ([[decisions#DE-28 — O plugin do neovim roda o janus de forma síncrona|DE-28]]).
+- **Seletor**: `vim.ui.select` sobre o resultado de `janus list --json`, mostrando o `id` de cada item, com o título `Modelo: `.
+- **Nome**: para `ask`, `vim.ui.input` com o título `Nome do arquivo: ` e `name.suggestion` como valor inicial. Para `fixed`, não pergunta. Os títulos terminam com dois-pontos, como os do próprio neovim, porque o `vim.ui.input` padrão cola o valor inicial no título.
+- **Criação**: `janus new --dir=<pasta> -- <id>`, com `--name=<nome>` quando houve pergunta. A forma com `=` e o `--` impedem que uma pasta, um nome ou um identificador começado por `-` seja lido como opção.
+- **Sucesso**: abre com `:edit` o caminho devolvido, sem a quebra de linha final e passado por `vim.fn.fnameescape`.
+- **Falha**: mostra a mensagem de erro do comando com `vim.notify`, nível de erro, e não tenta de novo. Vale para qualquer código diferente de 0. A pasta de destino só é conferida pelo `janus new`, então o código 10 aparece depois do seletor ([[decisions#DE-31 — No neovim, o código 10 aparece depois do seletor|DE-31]]).
+- **Casos fora do contrato** ([[decisions#DE-30 — O plugin do neovim avisa nos casos que o contrato não cobre|DE-30]]): o `janus` fora do `PATH` e a saída do `list --json` que não é JSON notificam um erro; a lista vazia notifica um aviso, sem abrir o seletor; o `:edit` que falha depois de criar notifica um erro com o caminho criado.
+- **Cancelar** o seletor ou o campo de nome não faz nada. Só o `nil` conta como cancelamento: o campo confirmado vazio vai ao `janus`, que responde com o código 7.
+- **Instalação na máquina do autor**: o arquivo `lua/plugins/stage/janus.lua` do pacote `nvim` do dotfiles, uma entrada do `lazy.nvim` com `dir` apontando para `integrations/nvim` no worktree da `main` (`~/Projetos/dev/janus/janus`), sem atalho e sem carregamento preguiçoso.
 
 ## Tratamento de erros
 
@@ -458,7 +461,7 @@ info.dev/react; script; simple.html
 
 - **Núcleo e linha de comando**: automatizados, cobrindo os cenários 01 a 17 e os casos de borda de [[#Contratos e formatos]] (itens ocultos, links simbólicos, ordem da listagem, cada regra de nome, cada código de saída e a ordem de verificação entre eles).
 - **Modo interativo**: automatizado com substitutos para o seletor e para o campo de nome, cobrindo os cenários 18 a 23.
-- **Integrações**: verificação manual pelos dois roteiros acima.
+- **Integrações**: verificação manual pelos dois roteiros acima. O plugin do neovim também tem testes automatizados, em modo headless, sem framework, rodados na versão instalada e no neovim 0.10: `nvim --clean --headless -l integrations/nvim/tests/run.lua`, a partir da raiz do repositório ([[decisions#DE-29 — O plugin do neovim tem testes headless, sem framework|DE-29]]).
 - Os testes montam a pasta de modelos em pasta temporária. Nenhum teste lê a pasta de modelos real nem a pasta pessoal do usuário.
 
 ## Fora do escopo
@@ -554,7 +557,7 @@ Pontos de partida escritos antes do planejamento. Os que viraram decisão em 202
 - **Seletor**: o `fzf` recebe os identificadores pela entrada padrão e chama o subcomando interno de prévia com o identificador escolhido. Conferir as opções de prévia e de rótulo e os códigos de saída do `fzf` (o desenho assume 0 para escolha, 1 para nenhum resultado, 130 para cancelamento).
 - **Padrões do manifesto**: `path.Match` da biblioteca padrão interpreta `?`, `[` e `\`, que aqui são literais. O casamento precisa ser próprio.
 - **Criação exclusiva**: abrir o destino com criação exclusiva e aplicar as permissões depois, para não depender da `umask`.
-- **Neovim**: conferir `vim.system`, `vim.ui.select`, `vim.ui.input` e a forma de apontar o `lazy.nvim` para uma pasta local.
+- **Neovim**: conferir `vim.system`, `vim.ui.select`, `vim.ui.input` e a forma de apontar o `lazy.nvim` para uma pasta local. Conferidos no desenho de [[roadmap|RM-01.03]], em 2026-11-19 ([[decisions#DE-27 — O :Janus completa pastas com uma função própria|DE-27]] e [[decisions#DE-28 — O plugin do neovim roda o janus de forma síncrona|DE-28]]); a entrada do `lazy.nvim` usa `dir`.
 
 ## Referências
 
@@ -577,3 +580,4 @@ Documentação consultada: [atalhos e comando `shell` do yazi](https://yazi-rs.g
 - **2026-11-16**: no planejamento de [[roadmap|RM-01.01]], as escolhas em aberto viraram as decisões de [[decisions#DE-16 — O módulo Go é gitlab.com/rg-dev/janus|DE-16]] a [[decisions#DE-22 — A versão vem do que o Go grava no binário|DE-22]], e o estudo das ferramentas parecidas resolveu [[technical-debts|DT-04]]. Mudanças nesta spec: a leitura do `user-dirs.dirs` ganhou as regras da GLib (DE-20); `janus new` passou a dizer que o identificador é procurado na listagem; as opções podem vir antes ou depois do identificador (DE-19); a estrutura ganhou `internal/messages/` e `internal/failure/` (DE-21) e `internal/testfixture/`. O contrato não mudou: só ficaram definidos casos que a spec deixava em aberto.
 - **2026-11-16**: depois de [[roadmap|RM-01.01]], o autor executou o atalho do yazi ([[technical-debts|DT-03]], resolvida) e fixou a tecla em [[decisions#DE-24 — O atalho do yazi é c seguido de m|DE-24]]. Mudança de contrato em [[decisions#DE-23 — A pasta de destino nunca fica dentro da pasta de modelos|DE-23]]: a pasta de destino dentro da pasta de modelos passa a dar o código 10, em `janus new` e no modo interativo, que ganha o 10 na ordem de verificação. A implementação fica para [[roadmap|RM-01.02]] ([[technical-debts|DT-13]]).
 - **2026-11-18**: no desenho de [[roadmap|RM-01.02]], a recusa da pasta de modelos ficou em `DestinationDir` ([[decisions#DE-26 — A recusa da pasta de modelos mora em DestinationDir|DE-26]]), e as entregas do roadmap passaram a usar a branch `feat/rm-NN.NN_<slug>` e o worktree do herdr ([[decisions#DE-25 — A branch de entrega do roadmap leva o ID e mora no worktree do herdr|DE-25]], que resolve [[technical-debts|DT-11]]). Os requisitos do yazi ganharam arquivo próprio, [[yazi|requisitos do yazi]], e o roteiro manual do yazi ganhou os passos 6, da pasta de modelos, e 7, do menu do `c`. O contrato não mudou.
+- **2026-11-20**: no desenho de [[roadmap|RM-01.03]], o plugin do neovim ganhou as decisões de [[decisions#DE-27 — O :Janus completa pastas com uma função própria|DE-27]] a [[decisions#DE-31 — No neovim, o código 10 aparece depois do seletor|DE-31]] e um arquivo de requisitos, [[nvim|requisitos do neovim]]. Mudanças na seção do neovim: a completação de pastas é feita por uma função própria, porque `complete = 'dir'` expande o argumento antes do plugin e quebra o `:Janus %:h` num buffer sem nome (DE-27); o `janus` roda de forma síncrona (DE-28); o `new` recebe as opções com `=` e o identificador depois de `--`; os títulos terminam com dois-pontos; o plugin avisa quando falta o `janus`, quando a lista vem vazia ou não é JSON e quando o `:edit` falha (DE-30); e o código 10 aparece depois do seletor (DE-31). O plugin ganhou testes headless, que rodam também no neovim 0.10 (DE-29). O contrato do binário não mudou.
