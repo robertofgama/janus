@@ -163,5 +163,84 @@ test("completes only dir names (FR-NVIM-02)", function(dest)
 	eq({ "nova\\ pasta/sub\\ dir/" }, inside, "completação dentro da pasta com espaço")
 end)
 
+test("creates a fixed template in the working dir and opens it (FR-NVIM-01)", function(dest)
+	answers.select = FIXED
+	vim.cmd("Janus")
+	eq({ DASH, ASK, FIXED }, calls.select.ids, "ids no seletor")
+	eq("Modelo: ", calls.select.prompt, "título do seletor")
+	eq(nil, calls.input, "campo de nome")
+	eq({ "AGENTS.md" }, ls(dest), "pasta de destino")
+	eq(read(templates .. "/" .. FIXED), read(dest .. "/AGENTS.md"), "conteúdo")
+	eq(dest .. "/AGENTS.md", vim.api.nvim_buf_get_name(0), "buffer aberto")
+	eq({}, calls.notify, "notificações")
+end)
+
+test("asks the name of an ask template with the suggestion (FR-NVIM-03)", function(dest)
+	answers.select, answers.input = ASK, "Fulano"
+	vim.cmd("Janus")
+	eq({ prompt = "Nome do arquivo: ", default = "01.2. Civ. Contestação.tex" }, calls.input, "campo de nome")
+	eq({ "Fulano.tex" }, ls(dest), "pasta de destino")
+	eq(dest .. "/Fulano.tex", vim.api.nvim_buf_get_name(0), "buffer aberto")
+end)
+
+test("creates in the dir of the current file with %:h (FR-NVIM-02)", function(dest)
+	vim.fn.mkdir(dest .. "/sub", "p")
+	vim.cmd.edit("sub/arq.txt")
+	answers.select = FIXED
+	vim.cmd("Janus %:h")
+	eq({ "AGENTS.md" }, ls(dest .. "/sub"), "subpasta")
+	eq(dest .. "/sub/AGENTS.md", vim.api.nvim_buf_get_name(0), "buffer aberto")
+end)
+
+test("falls back to the working dir when %:h expands to nothing (FR-NVIM-02)", function(dest)
+	answers.select = FIXED
+	vim.cmd("Janus %:h")
+	eq({ "AGENTS.md" }, ls(dest), "pasta de destino")
+	eq({}, calls.notify, "notificações")
+end)
+
+test("accepts a dir with spaces as the argument, escaped or not (FR-NVIM-02, DE-32)", function(dest)
+	vim.fn.mkdir(dest .. "/nova pasta", "p")
+	vim.fn.mkdir(dest .. "/outra pasta", "p")
+	answers.select = FIXED
+	vim.cmd("Janus nova pasta")
+	vim.cmd("Janus outra\\ pasta")
+	eq({ "AGENTS.md" }, ls(dest .. "/nova pasta"), "pasta com espaço")
+	eq({ "AGENTS.md" }, ls(dest .. "/outra pasta"), "pasta com espaço escapado")
+end)
+
+test("escapes the created path before :edit (FR-NVIM-06, DT-10)", function(dest)
+	local dir = dest .. "/a%b#c|d e"
+	vim.fn.mkdir(dir, "p")
+	vim.fn.chdir(dir)
+	answers.select = FIXED
+	vim.cmd("Janus")
+	eq(dir .. "/AGENTS.md", vim.api.nvim_buf_get_name(0), "buffer aberto")
+	eq({}, calls.notify, "notificações")
+end)
+
+test("passes a dash-prefixed id and name after -- and = (NFR-NVIM-01)", function(dest)
+	answers.select, answers.input = DASH, "-nome"
+	vim.cmd("Janus")
+	eq("-traço.txt", calls.input.default, "sugestão")
+	eq({ "-nome.txt" }, ls(dest), "pasta de destino")
+end)
+
+test("does nothing when the selector is cancelled (FR-NVIM-05)", function(dest)
+	vim.cmd("Janus")
+	eq(nil, calls.input, "campo de nome")
+	eq({}, ls(dest), "pasta de destino")
+	eq("", vim.api.nvim_buf_get_name(0), "buffer atual")
+	eq({}, calls.notify, "notificações")
+end)
+
+test("does nothing when the name prompt is cancelled (FR-NVIM-05)", function(dest)
+	answers.select = ASK
+	vim.cmd("Janus")
+	eq({}, ls(dest), "pasta de destino")
+	eq("", vim.api.nvim_buf_get_name(0), "buffer atual")
+	eq({}, calls.notify, "notificações")
+end)
+
 say(("%d testes, %d falhas"):format(count, failures))
 quit(failures > 0 and 1 or 0)
