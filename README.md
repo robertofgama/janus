@@ -8,7 +8,7 @@ Ferramenta de linha de comando que leva o "Criar novo documento" do gerenciador 
 
 ## Estado
 
-Núcleo, terminal e yazi prontos ([RM-01.01 e RM-01.02](docs/roadmap.md)). A integração com o neovim é a próxima entrega.
+O MVP está pronto: núcleo, terminal, yazi e neovim ([RM-01.01 a RM-01.03](docs/roadmap.md)). As próximas entregas estão no roadmap.
 
 ## Documentação
 
@@ -41,6 +41,10 @@ O modo interativo imprime só o caminho criado na saída padrão, então `nvim (
 ## Yazi
 
 Tecle `c` e depois `m` no yazi para criar um arquivo, a partir de um modelo, na pasta em que ele está. A instalação do atalho está em [integrations/yazi](integrations/yazi/README.md).
+
+## Neovim
+
+`:Janus` cria um arquivo, a partir de um modelo, no diretório de trabalho do neovim, e o abre; `:Janus %:h` cria ao lado do arquivo aberto. A instalação do plugin está em [integrations/nvim](integrations/nvim/README.md).
 
 ## Nomes fixos
 

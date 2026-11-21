@@ -27,7 +27,7 @@ Plugin do neovim com o comando `:Janus [pasta]`: escolha um modelo da pasta de m
    }
    ```
 
-   O `name` é necessário porque a pasta se chama `nvim`. O carregamento preguiçoso não ganharia nada: ao carregar, o plugin só registra o comando, e a lógica vem na primeira chamada.
+   Troque `~/caminho/do/janus` pela pasta do seu clone do repositório. O `name` é necessário porque a pasta se chama `nvim`. O carregamento preguiçoso não ganharia nada: ao carregar, o plugin só registra o comando, e a lógica vem na primeira chamada.
 
    Sem gerenciador de plugins, acrescente a pasta ao `runtimepath` no `init.lua`:
 
@@ -42,7 +42,7 @@ Plugin do neovim com o comando `:Janus [pasta]`: escolha um modelo da pasta de m
 - `:Janus` cria o arquivo no diretório de trabalho (`:pwd`).
 - `:Janus %:h` cria ao lado do arquivo aberto, e `:Janus <pasta>`, na pasta dada. O `Tab` completa nomes de pasta.
 - Um modelo com nome fixo é criado direto; os outros pedem o nome, sugerindo o do modelo. A extensão do modelo é acrescentada quando falta.
-- Se o arquivo já existe, ou se algo falha, uma notificação mostra a mensagem do `janus`, e nada muda.
+- Se o arquivo já existe, ou se algo falha, uma notificação mostra a mensagem do `janus`, e nada muda. A exceção é a abertura: se só o `:edit` falhar, o arquivo já foi criado, e a notificação diz onde.
 - Cancelar o seletor ou o campo de nome não faz nada.
 - Dentro da pasta de modelos o Janus recusa criar o arquivo, mas a recusa só aparece depois da escolha do modelo.
 
@@ -66,7 +66,7 @@ O script compila o `janus` da árvore e usa uma pasta de modelos temporária: n�
 
 ## Problemas comuns
 
-- **"janus não encontrado no PATH":** o neovim foi aberto por um lançador gráfico que não leva o `~/go/bin` no `PATH`. Abra o neovim pelo terminal, ou ponha o `~/go/bin` no `PATH` da sessão gráfica. `:echo exepath("janus")` mostra o `janus` que o neovim enxerga.
-- **`:Janus` não existe (E492):** o plugin não foi carregado. Confira o `dir` e o `name` da entrada e o `:Lazy`.
+- **"janus não encontrado no PATH":** o neovim foi aberto por um lançador gráfico que não leva o `~/go/bin` no `PATH`. Abra o neovim pelo terminal, ou ponha o `~/go/bin` no `PATH` da sessão gráfica. `:echo exepath("janus")` mostra o `janus` que o neovim enxerga; vazio quer dizer que ele não enxerga nenhum.
+- **`:Janus` não existe (E492):** o plugin não foi carregado. Com o lazy.nvim, confira o `dir` e o `name` da entrada e o `:Lazy`; sem gerenciador, confira a linha do `runtimepath` no `init.lua` (`:echo &runtimepath` mostra se a pasta entrou).
 - **`:Janus %:h` num buffer sem nome cria o arquivo no diretório de trabalho:** é o esperado. Sem arquivo aberto, `%:h` não tem pasta, e o comando volta ao `:pwd`.
-- **Um erro do Janus aparece como `E5108`, com *stack trace*:** o `:Janus` foi chamado por `vim.cmd`, ou pelo comando provisório do lazy.nvim com `cmd = "Janus"`, com o `vim.notify` padrão, que transforma o erro em exceção. Use `<cmd>Janus<cr>` no atalho, ou um plugin de notificações, como o noice ou o nvim-notify.
+- **Um erro do Janus aparece como `E5108`, com *stack trace*:** o `:Janus` foi chamado por `vim.cmd`, ou pelo comando que o lazy.nvim cria quando a entrada tem `cmd = "Janus"`, com o `vim.notify` padrão, que transforma o erro em exceção. Use `<cmd>Janus<cr>` no atalho, ou um plugin de notificações, como o noice ou o nvim-notify.

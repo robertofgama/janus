@@ -12,12 +12,6 @@ Para onde o Janus vai, em entregas. O que cada entrega precisa fazer está espec
 
 ## Abertas
 
-### RM-01 — MVP
-
-- **RM-01.03** ⬜ — **Integração com o neovim.** Plugin com `:Janus [pasta]`, instruções de instalação e o roteiro manual executado. (registrada em 2026-11-09)
-  - *Por que aqui:* prova o nível nativo de integração, que é o que torna a ferramenta extensível.
-  - *Depende de:* RM-01.01.
-
 ### RM-02 — Depois do MVP
 
 - **RM-02.01** ⬜ — **Preencher o buffer atual no neovim.** Subcomando público `janus show <id>`, que imprime o conteúdo de um modelo, e um comando do plugin que despeja esse conteúdo no buffer. (registrada em 2026-11-09)
@@ -40,4 +34,7 @@ Para onde o Janus vai, em entregas. O que cada entrega precisa fazer está espec
   - *Por que aqui:* resolve sozinha a dor original e é a base de todas as outras entregas.
 - **RM-01.02** ✅ — **Integração com o yazi.** Trecho de `keymap.toml`, instruções de instalação e o roteiro manual executado. (registrada em 2026-11-09; resolvida em 2026-11-19)
   - *Por que aqui:* custa poucas linhas e prova o nível trivial de integração.
+  - *Depende de:* RM-01.01.
+- **RM-01.03** ✅ — **Integração com o neovim.** Plugin com `:Janus [pasta]`, instruções de instalação e o roteiro manual executado. (registrada em 2026-11-09; resolvida em 2026-11-21)
+  - *Por que aqui:* prova o nível nativo de integração, que é o que torna a ferramenta extensível.
   - *Depende de:* RM-01.01.
