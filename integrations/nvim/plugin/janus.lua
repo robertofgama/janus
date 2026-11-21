@@ -10,13 +10,12 @@ vim.api.nvim_create_user_command("Janus", function(opts)
 end, {
 	nargs = "?",
 	-- Função própria, e não complete = "dir": com "dir", o neovim expande % e ~ antes de
-	-- chamar o plugin, e :Janus %:h num buffer sem nome falharia com o E499 (DE-27). Os
-	-- espaços saem escapados, como no :cd, porque o neovim só passa à função o trecho depois
-	-- do último espaço sem escape; o expand() da lógica desfaz o escape (DE-32).
+	-- chamar o plugin, e :Janus %:h num buffer sem nome falharia com o E499 (DE-27). Os nomes
+	-- saem escapados pelo fnameescape: o neovim só passa à função o trecho depois do último
+	-- espaço sem escape, e o expand() da lógica desfaz o escape de qualquer caractere, como
+	-- $ e [, que um escape só dos espaços deixaria virar variável e curinga (DE-32, DE-33).
 	complete = function(arg_lead)
-		return vim.tbl_map(function(dir)
-			return (dir:gsub(" ", "\\ "))
-		end, vim.fn.getcompletion(arg_lead, "dir"))
+		return vim.tbl_map(vim.fn.fnameescape, vim.fn.getcompletion(arg_lead, "dir"))
 	end,
 	desc = "Cria um arquivo a partir de um modelo do Janus",
 })

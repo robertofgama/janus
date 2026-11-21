@@ -127,7 +127,7 @@ local function test(name, fn)
 	count = count + 1
 	calls, answers = { notify = {} }, {}
 	vim.cmd("silent! %bwipeout!")
-	vim.o.hidden = true
+	vim.o.hidden, vim.o.wildignore = true, ""
 	local dest = ("%s/dest-%d"):format(tmp, count)
 	vim.fn.mkdir(dest, "p")
 	vim.fn.chdir(dest)
@@ -155,8 +155,9 @@ end)
 test("completes only dir names (FR-NVIM-02)", function(dest)
 	vim.fn.mkdir(dest .. "/pasta-a", "p")
 	vim.fn.mkdir(dest .. "/nova pasta/sub dir", "p")
+	vim.fn.mkdir(dest .. "/a$b", "p")
 	write(dest .. "/arquivo.txt", "")
-	eq({ "nova\\ pasta/", "pasta-a/" }, vim.fn.getcompletion("Janus ", "cmdline"), "completação")
+	eq({ "a\\$b/", "nova\\ pasta/", "pasta-a/" }, vim.fn.getcompletion("Janus ", "cmdline"), "completação")
 	eq({ "pasta-a/" }, vim.fn.getcompletion("Janus pa", "cmdline"), "completação com prefixo")
 	-- O neovim só passa à função o trecho depois do último espaço sem escape (DE-32).
 	local inside = vim.fn.getcompletion("Janus nova\\ pasta/", "cmdline")
@@ -181,6 +182,7 @@ test("asks the name of an ask template with the suggestion (FR-NVIM-03)", functi
 	eq({ prompt = "Nome do arquivo: ", default = "01.2. Civ. Contestação.tex" }, calls.input, "campo de nome")
 	eq({ "Fulano.tex" }, ls(dest), "pasta de destino")
 	eq(dest .. "/Fulano.tex", vim.api.nvim_buf_get_name(0), "buffer aberto")
+	eq({}, calls.notify, "notificações")
 end)
 
 test("creates in the dir of the current file with %:h (FR-NVIM-02)", function(dest)
@@ -209,6 +211,31 @@ test("accepts a dir with spaces as the argument, escaped or not (FR-NVIM-02, DE-
 	eq({ "AGENTS.md" }, ls(dest .. "/outra pasta"), "pasta com espaço escapado")
 end)
 
+test("creates in the dirs the completion offers, special characters included (FR-NVIM-02, DE-33)", function(dest)
+	vim.fn.mkdir(dest .. "/a$b", "p")
+	vim.fn.mkdir(dest .. "/pasta[1]", "p")
+	vim.fn.mkdir(dest .. "/pasta1", "p")
+	answers.select = FIXED
+	local offered = vim.fn.getcompletion("Janus ", "cmdline")
+	eq({ "a\\$b/", "pasta1/", "pasta\\[1]/" }, offered, "completação")
+	for _, dir in ipairs(offered) do
+		vim.cmd("Janus " .. dir)
+	end
+	eq({ "AGENTS.md" }, ls(dest .. "/a$b"), "pasta com $")
+	eq({ "AGENTS.md" }, ls(dest .. "/pasta[1]"), "pasta com [")
+	eq({ "AGENTS.md" }, ls(dest .. "/pasta1"), "pasta1")
+	eq({}, calls.notify, "notificações")
+end)
+
+test("ignores 'wildignore' when expanding the argument (FR-NVIM-02, DE-33)", function(dest)
+	vim.fn.mkdir(dest .. "/build/sub", "p")
+	vim.o.wildignore = "*/build/*,build"
+	answers.select = FIXED
+	vim.cmd("Janus build/sub")
+	eq({ "AGENTS.md" }, ls(dest .. "/build/sub"), "pasta casada pelo wildignore")
+	eq({ "build" }, ls(dest), "diretório de trabalho")
+end)
+
 test("escapes the created path before :edit (FR-NVIM-06, DT-10)", function(dest)
 	local dir = dest .. "/a%b#c|d e"
 	vim.fn.mkdir(dir, "p")
@@ -219,7 +246,7 @@ test("escapes the created path before :edit (FR-NVIM-06, DT-10)", function(dest)
 	eq({}, calls.notify, "notificações")
 end)
 
-test("passes a dash-prefixed id and name after -- and = (NFR-NVIM-01)", function(dest)
+test("passes a dash-prefixed id after -- (NFR-NVIM-01)", function(dest)
 	answers.select, answers.input = DASH, "-nome"
 	vim.cmd("Janus")
 	eq("-traço.txt", calls.input.default, "sugestão")

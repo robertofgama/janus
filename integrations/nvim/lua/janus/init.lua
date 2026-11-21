@@ -17,11 +17,13 @@ local function janus(args)
 end
 
 -- Pasta de destino (FR-NVIM-02): sem argumento, o diretório de trabalho; com argumento, o
--- valor passa por expand(), o que permite :Janus %:h, e a expansão vazia, como a de %:h num
--- buffer sem nome, cai no diretório de trabalho. O caminho absoluto não depende do diretório
--- do processo quando há :lcd ou :tcd.
+-- valor passa por expand(), o que permite :Janus %:h e desfaz o escape da completação, e a
+-- expansão vazia, como a de %:h num buffer sem nome, cai no diretório de trabalho. O true
+-- desliga o 'wildignore' no expand(): com */build/* nele, build/sub expandiria para vazio,
+-- e o arquivo nasceria no diretório de trabalho sem aviso (DE-33). O caminho absoluto não
+-- depende do diretório do processo quando há :lcd ou :tcd.
 local function destination_dir(arg)
-	local dir = arg ~= "" and vim.fn.expand(arg) or ""
+	local dir = arg ~= "" and vim.fn.expand(arg, true) or ""
 	if dir == "" then
 		dir = vim.fn.getcwd()
 	end
