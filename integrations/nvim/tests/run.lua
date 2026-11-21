@@ -104,14 +104,20 @@ local function eq(want, got, what)
 	end
 end
 
--- Confere que houve uma única notificação, no nível dado, citando o trecho dado.
-local function notified(level, excerpt)
+-- Confere que houve uma única notificação, no nível dado, sem quebra de linha no fim e
+-- citando cada trecho dado.
+local function notified(level, ...)
 	eq(1, #calls.notify, "número de notificações " .. vim.inspect(calls.notify))
 	local n = calls.notify[1]
 	eq(level, n.level, "nível da notificação " .. vim.inspect(n.msg))
 	eq("Janus", n.title, "título da notificação")
-	if not n.msg:find(excerpt, 1, true) then
-		error(("a notificação %q não cita %q"):format(n.msg, excerpt), 2)
+	if n.msg:find("\n$") then
+		error(("a notificação %q termina com quebra de linha"):format(n.msg), 2)
+	end
+	for _, excerpt in ipairs({ ... }) do
+		if not n.msg:find(excerpt, 1, true) then
+			error(("a notificação %q não cita %q"):format(n.msg, excerpt), 2)
+		end
 	end
 end
 
@@ -119,7 +125,8 @@ local ERROR, WARN = vim.log.levels.ERROR, vim.log.levels.WARN
 local FIXED, ASK, DASH = "info.ai/agents/react.AGENTS.md", "direito/01.2. Civ. Contestação.tex", "-traço.txt"
 
 -- Cada teste roda numa pasta de destino vazia, que é também o diretório de trabalho, sem
--- buffers, com o ambiente e as opções do começo.
+-- buffers, com o ambiente e as opções do começo, e com o grupo de autocomandos janus-test
+-- vazio.
 local failures, count = 0, 0
 local env = { PATH = vim.env.PATH, XDG_TEMPLATES_DIR = vim.env.XDG_TEMPLATES_DIR }
 
@@ -128,6 +135,7 @@ local function test(name, fn)
 	calls, answers = { notify = {} }, {}
 	vim.cmd("silent! %bwipeout!")
 	vim.o.hidden, vim.o.wildignore = true, ""
+	vim.api.nvim_create_augroup("janus-test", { clear = true })
 	local dest = ("%s/dest-%d"):format(tmp, count)
 	vim.fn.mkdir(dest, "p")
 	vim.fn.chdir(dest)
@@ -273,7 +281,7 @@ test("notifies the janus error when the destination exists (FR-NVIM-04)", functi
 	write(dest .. "/AGENTS.md", "existente\n")
 	answers.select = FIXED
 	vim.cmd("Janus")
-	notified(ERROR, "AGENTS.md")
+	notified(ERROR, dest .. "/AGENTS.md")
 	eq("existente\n", read(dest .. "/AGENTS.md"), "arquivo existente")
 	eq("", vim.api.nvim_buf_get_name(0), "buffer atual")
 end)
@@ -291,7 +299,7 @@ end)
 test("notifies the invalid name when the field is confirmed empty (FR-NVIM-04)", function(dest)
 	answers.select, answers.input = ASK, ""
 	vim.cmd("Janus")
-	notified(ERROR, "nome")
+	notified(ERROR, '""')
 	eq({}, ls(dest), "pasta de destino")
 end)
 
@@ -311,12 +319,30 @@ test("notifies the exit code when janus fails without a message (FR-NVIM-04)", f
 	eq(nil, calls.select, "seletor")
 end)
 
+test("notifies when janus is killed by a signal (FR-NVIM-07, DE-34)", function()
+	local fake = tmp .. "/janus-morto"
+	write(fake .. "/janus", "#!/bin/sh\nkill -9 $$\n", "rwxr-xr-x")
+	vim.env.PATH = fake .. ":" .. vim.env.PATH
+	vim.cmd("Janus")
+	notified(ERROR, "9")
+	eq(nil, calls.select, "seletor")
+end)
+
 test("notifies when janus is not in the PATH (FR-NVIM-07)", function()
 	local empty = tmp .. "/sem-janus"
 	vim.fn.mkdir(empty, "p")
 	vim.env.PATH = empty
 	vim.cmd("Janus")
 	notified(ERROR, "PATH")
+	eq(nil, calls.select, "seletor")
+end)
+
+test("notifies the reason when janus cannot run (FR-NVIM-07, DE-34)", function()
+	local fake = tmp .. "/janus-sem-permissao"
+	write(fake .. "/janus", "#!/bin/sh\n", "rw-r--r--")
+	vim.env.PATH = fake
+	vim.cmd("Janus")
+	notified(ERROR, "EACCES")
 	eq(nil, calls.select, "seletor")
 end)
 
@@ -343,9 +369,22 @@ test("notifies the created path when :edit fails (FR-NVIM-07)", function(dest)
 	vim.api.nvim_buf_set_lines(0, 0, -1, false, { "texto não salvo" })
 	answers.select = FIXED
 	vim.cmd("Janus")
-	notified(ERROR, dest .. "/AGENTS.md")
+	notified(ERROR, dest .. "/AGENTS.md", "E37")
+	eq(nil, calls.notify[1].msg:find("nvim_exec2", 1, true), "contexto interno na notificação")
 	eq({ "AGENTS.md" }, ls(dest), "pasta de destino")
 	eq("", vim.api.nvim_buf_get_name(0), "buffer atual")
+end)
+
+test("warns when an autocommand fails after opening the file (FR-NVIM-07, DE-34)", function(dest)
+	vim.api.nvim_create_autocmd("BufEnter", {
+		group = "janus-test",
+		pattern = "AGENTS.md",
+		command = "echoerr 'falha-do-autocomando'",
+	})
+	answers.select = FIXED
+	vim.cmd("Janus")
+	notified(WARN, dest .. "/AGENTS.md", "falha-do-autocomando")
+	eq(dest .. "/AGENTS.md", vim.api.nvim_buf_get_name(0), "buffer aberto")
 end)
 
 say(("%d testes, %d falhas"):format(count, failures))

@@ -10,27 +10,45 @@ local text = {
 	select_prompt = "Modelo: ",
 	name_prompt = "Nome do arquivo: ",
 	not_found = "janus não encontrado no PATH. Instale com go install ./cmd/janus, na raiz do repositório do Janus.",
+	not_run = "Não foi possível rodar o janus: %s.",
 	no_templates = "Nenhum modelo na pasta de modelos.",
 	bad_list = "Saída inesperada de janus list --json: %s",
 	exit_code = "janus terminou com o código %d.",
+	signal = "janus foi interrompido pelo sinal %d.",
 	not_opened = "Arquivo criado em %s, mas não foi aberto: %s",
+	opened_anyway = "Arquivo criado e aberto em %s, mas um autocomando falhou: %s",
 }
 
 local function notify(msg, level)
 	vim.notify(msg, level, { title = text.title })
 end
 
+-- O erro que o Lua recebe do vim.system e do vim.cmd traz o contexto interno do neovim,
+-- como "vim/_core/system:324:" e "nvim_exec2()". Fica só o trecho que casa com pattern: o
+-- código do sistema ou o erro do Vim (DE-34).
+local function reason(err, pattern)
+	return vim.trim(tostring(err):match(pattern) or tostring(err))
+end
+
 -- Roda o janus e espera o fim (DE-28): list e new levam milissegundos e não leem a entrada
--- padrão. Devolve a saída padrão, ou nil depois de notificar a falha: o executável ausente,
--- que o vim.system acusa com um erro do Lua (FR-NVIM-07), ou um código diferente de 0, com a
--- mensagem que o janus escreveu na saída de erro (FR-NVIM-04).
+-- padrão. Devolve a saída padrão, ou nil depois de notificar a falha: o executável que não
+-- roda, que o vim.system acusa com um erro do Lua, e o janus morto por um sinal (FR-NVIM-07,
+-- DE-34), ou um código diferente de 0, com a mensagem que o janus escreveu na saída de erro
+-- (FR-NVIM-04).
 local function janus(args)
 	local ok, proc = pcall(vim.system, vim.list_extend({ "janus" }, args), { text = true })
 	if not ok then
-		notify(text.not_found, vim.log.levels.ERROR)
+		local why = reason(proc, "(E%u+: [^(\n]*)")
+		notify(why:find("^ENOENT") and text.not_found or text.not_run:format(why), vim.log.levels.ERROR)
 		return nil
 	end
 	local result = proc:wait()
+	-- Morto por um sinal, o janus sai com o código 0, e a saída vazia viraria um :edit sem
+	-- argumento, que recarregaria o buffer atual em silêncio.
+	if result.signal ~= 0 then
+		notify(text.signal:format(result.signal), vim.log.levels.ERROR)
+		return nil
+	end
 	if result.code ~= 0 then
 		local msg = (result.stderr or ""):gsub("\n$", "")
 		notify(msg ~= "" and msg or text.exit_code:format(result.code), vim.log.levels.ERROR)
@@ -70,8 +88,14 @@ local function create(id, dir, name)
 	local path = out:gsub("\n$", "")
 	local ok, err = pcall(vim.cmd, "edit " .. vim.fn.fnameescape(path))
 	if not ok then
-		-- O arquivo existe, e o usuário precisa saber onde (FR-NVIM-07).
-		notify(text.not_opened:format(path, err), vim.log.levels.ERROR)
+		-- O arquivo existe, e o usuário precisa saber onde. Um autocomando de outro plugin pode
+		-- falhar com o buffer já aberto, e aí é só um aviso (FR-NVIM-07, DE-34).
+		local why = reason(err, "Vim%b():([^\n]*)")
+		if vim.api.nvim_buf_get_name(0) == path then
+			notify(text.opened_anyway:format(path, why), vim.log.levels.WARN)
+		else
+			notify(text.not_opened:format(path, why), vim.log.levels.ERROR)
+		end
 	end
 end
 
