@@ -6,14 +6,37 @@ local M = {}
 
 -- Todo texto ao usuário fica aqui, como o do binário fica em internal/messages (DE-30).
 local text = {
+	title = "Janus",
 	select_prompt = "Modelo: ",
 	name_prompt = "Nome do arquivo: ",
+	not_found = "janus não encontrado no PATH. Instale com go install ./cmd/janus, na raiz do repositório do Janus.",
+	no_templates = "Nenhum modelo na pasta de modelos.",
+	bad_list = "Saída inesperada de janus list --json: %s",
+	exit_code = "janus terminou com o código %d.",
+	not_opened = "Arquivo criado em %s, mas não foi aberto: %s",
 }
 
+local function notify(msg, level)
+	vim.notify(msg, level, { title = text.title })
+end
+
 -- Roda o janus e espera o fim (DE-28): list e new levam milissegundos e não leem a entrada
--- padrão. Devolve a saída padrão.
+-- padrão. Devolve a saída padrão, ou nil depois de notificar a falha: o executável ausente,
+-- que o vim.system acusa com um erro do Lua (FR-NVIM-07), ou um código diferente de 0, com a
+-- mensagem que o janus escreveu na saída de erro (FR-NVIM-04).
 local function janus(args)
-	return vim.system(vim.list_extend({ "janus" }, args), { text = true }):wait().stdout
+	local ok, proc = pcall(vim.system, vim.list_extend({ "janus" }, args), { text = true })
+	if not ok then
+		notify(text.not_found, vim.log.levels.ERROR)
+		return nil
+	end
+	local result = proc:wait()
+	if result.code ~= 0 then
+		local msg = (result.stderr or ""):gsub("\n$", "")
+		notify(msg ~= "" and msg or text.exit_code:format(result.code), vim.log.levels.ERROR)
+		return nil
+	end
+	return result.stdout
 end
 
 -- Pasta de destino (FR-NVIM-02): sem argumento, o diretório de trabalho; com argumento, o
@@ -38,16 +61,36 @@ local function create(id, dir, name)
 		table.insert(args, "--name=" .. name)
 	end
 	vim.list_extend(args, { "--", id })
+	local out = janus(args)
+	if not out then
+		return
+	end
 	-- O janus imprime o caminho seguido de uma quebra de linha, e o :edit interpreta %, # e
 	-- |, que podem estar no caminho (FR-NVIM-06, DT-10).
-	local path = janus(args):gsub("\n$", "")
-	vim.cmd("edit " .. vim.fn.fnameescape(path))
+	local path = out:gsub("\n$", "")
+	local ok, err = pcall(vim.cmd, "edit " .. vim.fn.fnameescape(path))
+	if not ok then
+		-- O arquivo existe, e o usuário precisa saber onde (FR-NVIM-07).
+		notify(text.not_opened:format(path, err), vim.log.levels.ERROR)
+	end
 end
 
 -- Entrada do comando :Janus. arg é o texto digitado depois do comando, ou "".
 function M.run(arg)
 	local dir = destination_dir(arg or "")
-	local templates = vim.json.decode(janus({ "list", "--json" }))
+	local out = janus({ "list", "--json" })
+	if not out then
+		return
+	end
+	local ok, templates = pcall(vim.json.decode, out)
+	if not ok or type(templates) ~= "table" then
+		notify(text.bad_list:format(vim.trim(out)), vim.log.levels.ERROR)
+		return
+	end
+	if #templates == 0 then
+		notify(text.no_templates, vim.log.levels.WARN)
+		return
+	end
 	vim.ui.select(templates, {
 		prompt = text.select_prompt,
 		format_item = function(template)

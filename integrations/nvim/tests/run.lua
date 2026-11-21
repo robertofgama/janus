@@ -269,5 +269,84 @@ test("does nothing when the name prompt is cancelled (FR-NVIM-05)", function(des
 	eq({}, calls.notify, "notificações")
 end)
 
+test("notifies the janus error when the destination exists (FR-NVIM-04)", function(dest)
+	write(dest .. "/AGENTS.md", "existente\n")
+	answers.select = FIXED
+	vim.cmd("Janus")
+	notified(ERROR, "AGENTS.md")
+	eq("existente\n", read(dest .. "/AGENTS.md"), "arquivo existente")
+	eq("", vim.api.nvim_buf_get_name(0), "buffer atual")
+end)
+
+test("notifies the manifest error without opening the selector (FR-NVIM-04)", function()
+	local invalid = tmp .. "/modelos-invalido"
+	write(invalid .. "/.janus.toml", "[outra]\n")
+	write(invalid .. "/Empty File", "")
+	vim.env.XDG_TEMPLATES_DIR = invalid
+	vim.cmd("Janus")
+	notified(ERROR, "outra")
+	eq(nil, calls.select, "seletor")
+end)
+
+test("notifies the invalid name when the field is confirmed empty (FR-NVIM-04)", function(dest)
+	answers.select, answers.input = ASK, ""
+	vim.cmd("Janus")
+	notified(ERROR, "nome")
+	eq({}, ls(dest), "pasta de destino")
+end)
+
+test("notifies code 10 only after the selector (FR-NVIM-04, DE-31)", function(dest)
+	answers.select = FIXED
+	vim.cmd("Janus nao-existe")
+	eq({ DASH, ASK, FIXED }, calls.select.ids, "ids no seletor")
+	notified(ERROR, dest .. "/nao-existe")
+end)
+
+test("notifies the exit code when janus fails without a message (FR-NVIM-04)", function()
+	local fake = tmp .. "/janus-mudo"
+	write(fake .. "/janus", "#!/bin/sh\nexit 42\n", "rwxr-xr-x")
+	vim.env.PATH = fake .. ":" .. vim.env.PATH
+	vim.cmd("Janus")
+	notified(ERROR, "42")
+	eq(nil, calls.select, "seletor")
+end)
+
+test("notifies when janus is not in the PATH (FR-NVIM-07)", function()
+	local empty = tmp .. "/sem-janus"
+	vim.fn.mkdir(empty, "p")
+	vim.env.PATH = empty
+	vim.cmd("Janus")
+	notified(ERROR, "PATH")
+	eq(nil, calls.select, "seletor")
+end)
+
+test("warns and skips the selector when there are no templates (FR-NVIM-07)", function()
+	local empty = tmp .. "/modelos-vazio"
+	vim.fn.mkdir(empty, "p")
+	vim.env.XDG_TEMPLATES_DIR = empty
+	vim.cmd("Janus")
+	notified(WARN, "modelo")
+	eq(nil, calls.select, "seletor")
+end)
+
+test("notifies an error when list --json is not JSON (FR-NVIM-07)", function()
+	local fake = tmp .. "/janus-falso"
+	write(fake .. "/janus", "#!/bin/sh\necho 'isto não é JSON'\n", "rwxr-xr-x")
+	vim.env.PATH = fake .. ":" .. vim.env.PATH
+	vim.cmd("Janus")
+	notified(ERROR, "isto não é JSON")
+	eq(nil, calls.select, "seletor")
+end)
+
+test("notifies the created path when :edit fails (FR-NVIM-07)", function(dest)
+	vim.o.hidden = false
+	vim.api.nvim_buf_set_lines(0, 0, -1, false, { "texto não salvo" })
+	answers.select = FIXED
+	vim.cmd("Janus")
+	notified(ERROR, dest .. "/AGENTS.md")
+	eq({ "AGENTS.md" }, ls(dest), "pasta de destino")
+	eq("", vim.api.nvim_buf_get_name(0), "buffer atual")
+end)
+
 say(("%d testes, %d falhas"):format(count, failures))
 quit(failures > 0 and 1 or 0)
