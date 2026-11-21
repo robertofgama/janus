@@ -57,7 +57,7 @@ Só o núcleo conhece os modelos.
 ## Documentação
 
 - `docs/plans/` recebe um plano por entrega do roadmap, com as tarefas (`TK-NN`); `docs/reports/`, os relatórios.
-- `docs/requirements/` tem um arquivo por módulo (previstos `CORE`, `CLI`, `TUI`, `NVIM` e `YAZI`, ver DT-07). Cada requisito (`FR-<MÓDULO>-NN`, `NFR-<MÓDULO>-NN`) é uma linha como a das dívidas, com os campos *Critério:* e *Nota:* aninhados em itálico; atendido, recebe ✅ e não muda de lugar.
+- `docs/requirements/` tem um arquivo por módulo: `CORE`, `CLI`, `TUI`, `NVIM` e `YAZI`. Cada requisito (`FR-<MÓDULO>-NN`, `NFR-<MÓDULO>-NN`) é uma linha como a das dívidas, com os campos *Critério:* e *Nota:* aninhados em itálico; atendido, recebe ✅ e não muda de lugar.
 - Markdown estilo Obsidian: frontmatter com `title`, `tags` e `aliases` (com o prefixo do ID que o arquivo guarda, como `FR-CORE-NN`), e links internos como wikilink com alias: `[[decisions#DE-11 — Contrato em inglês, mensagens em português|DE-11]]`, `[[roadmap|RM-01.02]]`.
 - IDs são sequenciais por prefixo (e por módulo, em `FR` e `NFR`), nunca reaproveitados nem renumerados. O próximo é o primeiro livre, conferindo também as outras branches. Item novo segue o formato dos que já existem no arquivo.
 - Toda decisão tomada na sessão vira um DE, com Decisão, Por quê e Rejeitadas. Trabalho que não cabe em nenhum RM pede um RM novo antes do código.
