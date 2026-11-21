@@ -1,0 +1,159 @@
+-- Testes headless do plugin do Janus para o neovim (DE-29). Rode a partir da raiz do
+-- repositório:
+--
+--   nvim --clean --headless -l integrations/nvim/tests/run.lua
+--
+-- O script compila o janus da árvore numa pasta temporária, posta na frente do PATH, monta
+-- um pedaço da pasta de modelos de teste da spec numa pasta temporária apontada por
+-- XDG_TEMPLATES_DIR e troca vim.ui.select, vim.ui.input e vim.notify por substitutos que
+-- gravam o que recebem e respondem na hora. Sai com 1 se algum teste falhar, e com 2 se não
+-- conseguir montar o ambiente. Tudo o que o script cria fica na pasta temporária do neovim.
+
+local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h:h")
+local tmp = vim.fn.tempname()
+
+-- Sai pelo :cquit, que apaga a pasta temporária do neovim. O os.exit a deixaria para trás,
+-- com o janus compilado dentro.
+local function quit(code)
+	vim.cmd.cquit({ count = code })
+end
+
+local function fail_setup(msg)
+	io.stderr:write(msg, "\n")
+	quit(2)
+end
+
+local function write(path, content, perm)
+	vim.fn.mkdir(vim.fn.fnamemodify(path, ":h"), "p")
+	local f = assert(io.open(path, "wb"))
+	f:write(content)
+	f:close()
+	if perm then
+		vim.fn.setfperm(path, perm)
+	end
+end
+
+local function read(path)
+	local f = io.open(path, "rb")
+	if not f then
+		return nil
+	end
+	local content = f:read("*a")
+	f:close()
+	return content
+end
+
+-- print, no modo -l, só quebra a linha antes da mensagem seguinte; a última ficaria colada
+-- no prompt do shell.
+local function say(line)
+	io.stdout:write(line, "\n")
+end
+
+local function ls(dir)
+	local names = vim.fn.readdir(dir)
+	table.sort(names)
+	return names
+end
+
+-- O janus da árvore, e nunca o do ~/go/bin.
+local bin = tmp .. "/bin"
+local build = vim.system({ "go", "build", "-o", bin .. "/janus", "./cmd/janus" }, { cwd = root, text = true }):wait()
+if build.code ~= 0 then
+	fail_setup("go build falhou:\n" .. build.stderr)
+end
+vim.env.PATH = bin .. ":" .. vim.env.PATH
+
+-- Um pedaço da pasta de modelos de teste da spec: um modelo fixed, um ask e um identificador
+-- começado por -, que confere o -- antes do identificador (NFR-NVIM-01).
+local templates = tmp .. "/modelos"
+write(templates .. "/.janus.toml", '[names]\n"info.ai/agents/*" = "AGENTS.md"\n')
+write(templates .. "/info.ai/agents/react.AGENTS.md", "# AGENTS do react\n")
+write(templates .. "/direito/01.2. Civ. Contestação.tex", "\\documentclass{article}\n")
+write(templates .. "/-traço.txt", "traço\n")
+vim.env.XDG_TEMPLATES_DIR = templates
+
+-- Substitutos. answers diz o que responder: answers.select é o id a escolher, e nil cancela;
+-- answers.input é o texto confirmado, e nil cancela. calls grava o que eles receberam.
+local calls, answers
+
+vim.ui.select = function(items, opts, on_choice)
+	calls.select = { ids = vim.tbl_map(opts.format_item, items), prompt = opts.prompt }
+	for i, item in ipairs(items) do
+		if opts.format_item(item) == answers.select then
+			return on_choice(item, i)
+		end
+	end
+	on_choice(nil, nil)
+end
+
+vim.ui.input = function(opts, on_confirm)
+	calls.input = { prompt = opts.prompt, default = opts.default }
+	on_confirm(answers.input)
+end
+
+vim.notify = function(msg, level, opts)
+	table.insert(calls.notify, { msg = msg, level = level, title = opts and opts.title })
+end
+
+local function eq(want, got, what)
+	if not vim.deep_equal(want, got) then
+		error(("%s: esperado %s, obtido %s"):format(what, vim.inspect(want), vim.inspect(got)), 2)
+	end
+end
+
+-- Confere que houve uma única notificação, no nível dado, citando o trecho dado.
+local function notified(level, excerpt)
+	eq(1, #calls.notify, "número de notificações " .. vim.inspect(calls.notify))
+	local n = calls.notify[1]
+	eq(level, n.level, "nível da notificação " .. vim.inspect(n.msg))
+	eq("Janus", n.title, "título da notificação")
+	if not n.msg:find(excerpt, 1, true) then
+		error(("a notificação %q não cita %q"):format(n.msg, excerpt), 2)
+	end
+end
+
+local ERROR, WARN = vim.log.levels.ERROR, vim.log.levels.WARN
+local FIXED, ASK, DASH = "info.ai/agents/react.AGENTS.md", "direito/01.2. Civ. Contestação.tex", "-traço.txt"
+
+-- Cada teste roda numa pasta de destino vazia, que é também o diretório de trabalho, sem
+-- buffers, com o ambiente e as opções do começo.
+local failures, count = 0, 0
+local env = { PATH = vim.env.PATH, XDG_TEMPLATES_DIR = vim.env.XDG_TEMPLATES_DIR }
+
+local function test(name, fn)
+	count = count + 1
+	calls, answers = { notify = {} }, {}
+	vim.cmd("silent! %bwipeout!")
+	vim.o.hidden = true
+	local dest = ("%s/dest-%d"):format(tmp, count)
+	vim.fn.mkdir(dest, "p")
+	vim.fn.chdir(dest)
+	local ok, err = pcall(fn, dest)
+	vim.env.PATH, vim.env.XDG_TEMPLATES_DIR = env.PATH, env.XDG_TEMPLATES_DIR
+	if ok then
+		say("ok    " .. name)
+	else
+		failures = failures + 1
+		say("FALHA " .. name .. "\n      " .. tostring(err))
+	end
+end
+
+-- O plugin entra como entraria pelo lazy.nvim: pelo runtimepath.
+vim.opt.runtimepath:prepend(root .. "/integrations/nvim")
+vim.cmd.runtime("plugin/janus.lua")
+
+test("registers :Janus without loading the logic (NFR-NVIM-03)", function()
+	eq(2, vim.fn.exists(":Janus"), "exists(':Janus')")
+	eq(nil, package.loaded.janus, "package.loaded.janus")
+end)
+
+test("completes only dir names (FR-NVIM-02)", function(dest)
+	vim.fn.mkdir(dest .. "/pasta-a", "p")
+	vim.fn.mkdir(dest .. "/nova pasta", "p")
+	write(dest .. "/arquivo.txt", "")
+	eq({ "nova pasta/", "pasta-a/" }, vim.fn.getcompletion("Janus ", "cmdline"), "completação")
+	eq({ "pasta-a/" }, vim.fn.getcompletion("Janus pa", "cmdline"), "completação com prefixo")
+end)
+
+say(("%d testes, %d falhas"):format(count, failures))
+quit(failures > 0 and 1 or 0)
