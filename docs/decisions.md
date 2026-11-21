@@ -8,7 +8,7 @@ tags:
 
 # Decisões
 
-Decisões do Janus, cada uma com o motivo e as alternativas rejeitadas. As de DE-01 a DE-12 foram tomadas na sessão de desenho de 2026-11-09; DE-13 e DE-14, na migração para este repositório, e DE-15, na escrita do `AGENTS.md`, no mesmo dia. As de DE-16 a DE-22 saíram do planejamento de [[roadmap|RM-01.01]], em 2026-11-16, e DE-23 e DE-24, da revisão que fechou essa entrega, no mesmo dia. DE-25 e DE-26 saíram do desenho de [[roadmap|RM-01.02]], em 2026-11-18, e as de DE-27 a DE-31, do desenho de [[roadmap|RM-01.03]], em 2026-11-20. O desenho completo está em [[bootstrap]].
+Decisões do Janus, cada uma com o motivo e as alternativas rejeitadas. As de DE-01 a DE-12 foram tomadas na sessão de desenho de 2026-11-09; DE-13 e DE-14, na migração para este repositório, e DE-15, na escrita do `AGENTS.md`, no mesmo dia. As de DE-16 a DE-22 saíram do planejamento de [[roadmap|RM-01.01]], em 2026-11-16, e DE-23 e DE-24, da revisão que fechou essa entrega, no mesmo dia. DE-25 e DE-26 saíram do desenho de [[roadmap|RM-01.02]], em 2026-11-18; as de DE-27 a DE-31, do desenho de [[roadmap|RM-01.03]], em 2026-11-20, e DE-32, da revisão da primeira tarefa dessa entrega, em 2026-11-21. O desenho completo está em [[bootstrap]].
 
 ## Registro
 
@@ -197,3 +197,9 @@ Decisões do Janus, cada uma com o motivo e as alternativas rejeitadas. As de DE
 - **Decisão:** o plugin não confere a pasta de destino antes de abrir o seletor. A pasta inexistente, que não é pasta ou que fica dentro da pasta de modelos só é recusada pelo `janus new`, depois da escolha, com a notificação do código 10.
 - **Por quê:** no modo interativo, o 10 vem antes do seletor ([[#DE-23 — A pasta de destino nunca fica dentro da pasta de modelos|DE-23]]), mas lá o núcleo roda no mesmo processo. No plugin, conferir antes exigiria que o adaptador conhecesse a pasta de modelos, o que fere a [[#DE-03 — Núcleo em linha de comando com adaptadores finos|DE-03]], ou que o `list` recebesse a pasta de destino, o que muda o contrato por um caso raro, em que o usuário só perde a escolha do modelo.
 - **Rejeitadas:** o plugin conferir só a existência da pasta com `isdirectory`, que pegaria parte dos casos e deixaria a regra em dois lugares; um `janus list --dir`, que muda o contrato.
+
+### DE-32 — A completação do :Janus escapa os espaços
+
+- **Decisão:** a função de completar da [[#DE-27 — O :Janus completa pastas com uma função própria|DE-27]] devolve os nomes de pasta com cada espaço escapado por `\`, como a completação do `:cd`. O `expand()` da lógica desfaz o escape, então `:Janus nova\ pasta` e `:Janus nova pasta` dão a mesma pasta.
+- **Por quê:** mesmo com `nargs = '?'`, o neovim passa à função de completar só o trecho depois do último espaço sem escape. Com o nome sem escape, `:Janus nova pasta/` seguido de `Tab` chegava à função como `pasta/` e não completava nada, e `:Janus nova p` completava `pasta-a/`, montando um caminho que não existe. A revisão de qualidade da primeira tarefa de [[roadmap|RM-01.03]] viu o problema, conferido no neovim 0.10.0 e no 0.12.5 em 2026-11-21. Nomes de pasta com espaço são comuns em português, como `Área de trabalho`. A `complete = 'dir'` nativa escapa os espaços, mas continua rejeitada pela DE-27.
+- **Rejeitadas:** calcular o trecho a partir da linha de comando inteira, com `cmd_line` e `cursor_pos`, que dispensa o escape, mas pede mais código e se confunde com modificadores como `:silent Janus`; escapar com `fnameescape`, que escaparia também `%`, `#` e `|`, sem caso de uso nem teste; deixar a completação quebrada numa DT.

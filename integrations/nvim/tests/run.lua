@@ -55,11 +55,14 @@ local function ls(dir)
 	return names
 end
 
--- O janus da árvore, e nunca o do ~/go/bin.
+-- O janus da árvore, e nunca o do ~/go/bin. Sem o go no PATH, o vim.system lança um erro do
+-- Lua, que sem o pcall sairia como falha de teste (1), e não como falha do ambiente (2).
 local bin = tmp .. "/bin"
-local build = vim.system({ "go", "build", "-o", bin .. "/janus", "./cmd/janus" }, { cwd = root, text = true }):wait()
-if build.code ~= 0 then
-	fail_setup("go build falhou:\n" .. build.stderr)
+local built, build = pcall(function()
+	return vim.system({ "go", "build", "-o", bin .. "/janus", "./cmd/janus" }, { cwd = root, text = true }):wait()
+end)
+if not built or build.code ~= 0 then
+	fail_setup("go build falhou:\n" .. (built and build.stderr or tostring(build)))
 end
 vim.env.PATH = bin .. ":" .. vim.env.PATH
 
@@ -138,21 +141,26 @@ local function test(name, fn)
 	end
 end
 
--- O plugin entra como entraria pelo lazy.nvim: pelo runtimepath.
+-- O plugin entra como entraria pelo lazy.nvim: pelo runtimepath. O estado logo depois de
+-- carregá-lo fica guardado, porque qualquer :Janus de um teste carrega a lógica.
 vim.opt.runtimepath:prepend(root .. "/integrations/nvim")
 vim.cmd.runtime("plugin/janus.lua")
+local logic_loaded_with_plugin = package.loaded.janus ~= nil
 
 test("registers :Janus without loading the logic (NFR-NVIM-03)", function()
 	eq(2, vim.fn.exists(":Janus"), "exists(':Janus')")
-	eq(nil, package.loaded.janus, "package.loaded.janus")
+	eq(false, logic_loaded_with_plugin, "lógica carregada junto com o plugin")
 end)
 
 test("completes only dir names (FR-NVIM-02)", function(dest)
 	vim.fn.mkdir(dest .. "/pasta-a", "p")
-	vim.fn.mkdir(dest .. "/nova pasta", "p")
+	vim.fn.mkdir(dest .. "/nova pasta/sub dir", "p")
 	write(dest .. "/arquivo.txt", "")
-	eq({ "nova pasta/", "pasta-a/" }, vim.fn.getcompletion("Janus ", "cmdline"), "completação")
+	eq({ "nova\\ pasta/", "pasta-a/" }, vim.fn.getcompletion("Janus ", "cmdline"), "completação")
 	eq({ "pasta-a/" }, vim.fn.getcompletion("Janus pa", "cmdline"), "completação com prefixo")
+	-- O neovim só passa à função o trecho depois do último espaço sem escape (DE-32).
+	local inside = vim.fn.getcompletion("Janus nova\\ pasta/", "cmdline")
+	eq({ "nova\\ pasta/sub\\ dir/" }, inside, "completação dentro da pasta com espaço")
 end)
 
 say(("%d testes, %d falhas"):format(count, failures))
