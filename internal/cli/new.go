@@ -18,7 +18,7 @@ func runNew(args []string, sys System) error {
 	if p.has("help") {
 		return printAlone(sys, "new", "--help", args, messages.NewHelp)
 	}
-	id, err := idArg("new", p)
+	id, err := idArg("new", p.args)
 	if err != nil {
 		return err
 	}

@@ -1,4 +1,4 @@
-// Package cli é a linha de comando: lê os argumentos, roda list, new e o modo interativo e
+// Package cli é a linha de comando: lê os argumentos, roda list, new, show e o modo interativo e
 // traduz os erros em códigos de saída. É o contrato de que os adaptadores dependem.
 package cli
 
@@ -61,14 +61,16 @@ func parseArgs(command string, args []string, options map[string]bool) (parsed, 
 	return p, nil
 }
 
-// idArg devolve o identificador, o único argumento posicional de p, ou o uso incorreto do
-// subcomando command quando falta ou sobra argumento (FR-CLI-01).
-func idArg(command string, p parsed) (string, error) {
+// idArg devolve o identificador, o único elemento de args, ou o uso incorreto do subcomando
+// command quando falta ou sobra argumento (FR-CLI-01). Serve a new e a show, com os
+// argumentos posicionais já lidos, e à prévia interna, com os argumentos crus e command
+// vazio (DE-12).
+func idArg(command string, args []string) (string, error) {
 	switch {
-	case len(p.args) == 0:
+	case len(args) == 0:
 		return "", &failure.UsageError{Problem: failure.MissingArgument, Arg: "<id>", Command: command}
-	case len(p.args) > 1:
-		return "", &failure.UsageError{Problem: failure.UnexpectedArgument, Arg: p.args[1], Command: command}
+	case len(args) > 1:
+		return "", &failure.UsageError{Problem: failure.UnexpectedArgument, Arg: args[1], Command: command}
 	}
-	return p.args[0], nil
+	return args[0], nil
 }

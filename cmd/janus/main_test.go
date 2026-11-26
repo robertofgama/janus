@@ -50,9 +50,12 @@ func TestBinary(t *testing.T) {
 
 	t.Run("prints the content of a template (NFR-CLI-05)", func(t *testing.T) {
 		const id = "info.ai/agents/react.AGENTS.md"
-		out, err := exec.Command(bin, "show", id).Output()
-		if want := testfixture.Read(t, filepath.Join(templates, id)); err != nil || string(out) != want {
-			t.Errorf("got %q, %v; want %q", out, err, want)
+		cmd := exec.Command(bin, "show", id)
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		out, err := cmd.Output()
+		if want := testfixture.Read(t, filepath.Join(templates, id)); err != nil || string(out) != want || stderr.Len() != 0 {
+			t.Errorf("got %q, %v, stderr %q; want %q and empty stderr", out, err, stderr.String(), want)
 		}
 	})
 

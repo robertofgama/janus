@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 
-	"gitlab.com/rg-dev/janus/internal/failure"
 	"gitlab.com/rg-dev/janus/internal/interactive"
 )
 
@@ -28,13 +27,11 @@ func runInteractive(sys System) error {
 // runPreview roda o subcomando interno de prévia, que o fzf chama com o identificador
 // (DE-12). O identificador é tomado como veio, sem ler opções: ele pode começar com "-".
 func runPreview(args []string, sys System) error {
-	switch {
-	case len(args) == 0:
-		return &failure.UsageError{Problem: failure.MissingArgument, Arg: "<id>"}
-	case len(args) > 1:
-		return &failure.UsageError{Problem: failure.UnexpectedArgument, Arg: args[1]}
+	id, err := idArg("", args)
+	if err != nil {
+		return err
 	}
-	return interactive.Preview(args[0], interactive.PreviewDeps{
+	return interactive.Preview(id, interactive.PreviewDeps{
 		Getenv:   sys.Getenv,
 		LookPath: sys.LookPath,
 		Stdout:   sys.Stdout,

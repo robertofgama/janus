@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,11 @@ import (
 	"gitlab.com/rg-dev/janus/internal/interactive"
 	"gitlab.com/rg-dev/janus/internal/testfixture"
 )
+
+// failingWriter simula uma saída padrão que não aceita escrita, como um disco cheio.
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("disco cheio") }
 
 func TestShow(t *testing.T) {
 	const react = "info.ai/agents/react.AGENTS.md"
@@ -51,14 +57,18 @@ func TestShow(t *testing.T) {
 	t.Run("rejects what the contract does not accept (FR-CLI-14)", func(t *testing.T) {
 		templates, _ := setup(t)
 		testfixture.Write(t, templates, "-x.md", "traço\n", 0o644)
-		for _, args := range [][]string{
-			{"show"}, {"show", react, "b"}, {"show", react, "--json"}, {"show", "--dir", "x", react},
-			{"show", "-x.md"}, {"show", "--help", react},
+		for _, c := range []struct {
+			args []string
+			item string
+		}{
+			{[]string{"show"}, "<id>"},
+			{[]string{"show", react, "b"}, "b"},
+			{[]string{"show", react, "--json"}, "--json"},
+			{[]string{"show", "--dir", "x", react}, "--dir"},
+			{[]string{"show", "-x.md"}, "-x.md"},
+			{[]string{"show", "--help", react}, react},
 		} {
-			r := run(t, args...)
-			if r.code != 2 || r.stdout != "" {
-				t.Errorf("%q: got %+v", args, r)
-			}
+			run(t, c.args...).wantFailure(t, 2, c.item, "janus show --help")
 		}
 	})
 
@@ -85,6 +95,11 @@ func TestShow(t *testing.T) {
 			t.Fatal(err)
 		}
 		run(t, "show", react).wantFailure(t, 1, react)
+	})
+
+	t.Run("fails with 1 when stdout cannot be written (FR-CLI-15)", func(t *testing.T) {
+		setup(t)
+		runWith(t, func(s *System) { s.Stdout = failingWriter{} }, "show", react).wantFailure(t, 1, "disco cheio")
 	})
 
 	t.Run("checks in the order 2, 3, 4, 5, 1 (FR-CLI-15)", func(t *testing.T) {

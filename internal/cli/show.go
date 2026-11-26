@@ -16,7 +16,7 @@ func runShow(args []string, sys System) error {
 	if p.has("help") {
 		return printAlone(sys, "show", "--help", args, messages.ShowHelp)
 	}
-	id, err := idArg("show", p)
+	id, err := idArg("show", p.args)
 	if err != nil {
 		return err
 	}
