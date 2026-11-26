@@ -18,16 +18,16 @@ Só o núcleo conhece os modelos.
 - O núcleo descobre a pasta, lista, lê o manifesto, resolve o nome final e copia. Não imprime, não lê do teclado e não conhece códigos de saída: devolve valores e erros tipados.
 - A linha de comando (`list`, `new`) traduz esses erros em mensagens e códigos de saída.
 - O modo interativo chama o núcleo no mesmo processo, nunca o próprio binário como subprocesso. O seletor (`fzf`) e o campo de nome ficam atrás de interfaces, para serem substituídos nos testes.
-- Os adaptadores (yazi, neovim) nunca percorrem a pasta de modelos nem leem o `.janus.toml`: usam o modo interativo, ou `janus list --json` e `janus new`.
+- Os adaptadores (yazi, neovim) nunca percorrem a pasta de modelos nem leem o `.janus.toml`: usam o modo interativo, ou `janus list --json`, `janus new` e `janus show`.
 - A prévia do `fzf` vem de um subcomando interno do próprio binário, chamado com o identificador; ele não aparece na ajuda e não é contrato (DE-12). Nunca passe o caminho do modelo ao `bat` na linha de comando do `fzf`: os nomes têm espaço e `;`.
 - O Janus nunca escreve na pasta de modelos (DE-02) e nunca sobrescreve no destino: a criação é exclusiva, e o arquivo parcial é removido se a cópia falhar. O conteúdo é copiado byte a byte, sem variáveis (DE-05).
 
 ### Contrato
 
-- Mudar a linha de comando (`janus [--hold]`, `list`, `new`, opções, saídas e JSON), o formato do manifesto ou os códigos de saída é decisão: registre um DE e atualize a spec. Os adaptadores dependem disso.
+- Mudar a linha de comando (`janus [--hold]`, `list`, `new`, `show`, opções, saídas e JSON), o formato do manifesto ou os códigos de saída é decisão: registre um DE e atualize a spec. Os adaptadores dependem disso.
 - Subcomandos, opções e chaves do JSON e do manifesto são em inglês. Mensagens ao usuário, inclusive a ajuda, são em português do Brasil e ficam concentradas no pacote `internal/messages` (DE-11, DE-21).
 - O texto das mensagens não é contrato. Os testes conferem o código de saída e o item que a mensagem cita, não a frase.
-- A saída padrão leva só o resultado (lista, JSON, caminho criado, ajuda, versão). Avisos, erros e a interface interativa vão para a saída de erro e o terminal; é isso que permite `nvim (janus)` no fish.
+- A saída padrão leva só o resultado (lista, JSON, caminho criado, conteúdo do modelo, ajuda, versão). Avisos, erros e a interface interativa vão para a saída de erro e o terminal; é isso que permite `nvim (janus)` no fish.
 
 ## Stack
 

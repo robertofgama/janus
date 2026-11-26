@@ -32,6 +32,7 @@ O que foi conferido e o que não foi:
 | Bibliotecas e opções citadas em [[#Notas para o plano de implementação]] | As escolhidas foram conferidas na documentação em 2026-11-16: `BurntSushi/toml` 1.6.0 ([[decisions#DE-18 — O manifesto é lido com BurntSushi/toml\|DE-18]]) e as opções do `fzf` 0.74 usadas no campo de nome e na prévia ([[decisions#DE-17 — O campo de nome é o próprio fzf\|DE-17]]) |
 | Como a GLib lê o `user-dirs.dirs` | Código de `glib/gutilsprivate.c` lido em 2026-11-16 ([[decisions#DE-20 — O user-dirs.dirs é lido como a GLib lê\|DE-20]]) |
 | APIs do neovim usadas pelo plugin (`vim.system`, `expand()`, completação do comando, `fnameescape`) | Executadas no neovim 0.12.5, em modo headless, em 2026-11-19, no desenho de [[roadmap\|RM-01.03]]: `complete = 'dir'` expande o argumento antes do plugin ([[decisions#DE-27 — O :Janus completa pastas com uma função própria\|DE-27]]), e o `vim.system` lança um erro do Lua quando o executável não existe ([[decisions#DE-30 — O plugin do neovim avisa nos casos que o contrato não cobre\|DE-30]]). Em 2026-11-21, os testes do plugin passaram no 0.10.0, no 0.10.4 e no 0.12.5, e o roteiro manual rodou no neovim do autor ([[rm-01.03-manual-check]]) |
+| APIs do neovim usadas pelo `:JanusFill` (`vim.system` com `text = true`, `nvim_buf_set_lines`, a detecção do `filetype` no `:w`) | Executadas no neovim 0.12.5, em modo headless, em 2026-11-26, no desenho de [[roadmap\|RM-02.01]]: o `\r\n` vira `\n` e o byte nulo passa; a troca do buffer vazio é um único passo de desfazer, com o cursor na linha 1 e o `filetype` intocado; o buffer `nomodifiable` e o que não existe dão erro do Lua; e o `:w nome.tex` de um buffer sem nome detecta o `filetype` ([[decisions#DE-36 — O :JanusFill só preenche um buffer vazio\|DE-36]]). O 0.10 entra nos testes do plugin |
 
 ## Problema
 
@@ -43,7 +44,7 @@ No GNOME, o Nemo oferece "Criar novo documento" no botão direito: escolhe-se um
 
 ## Solução em uma frase
 
-Um núcleo único em linha de comando que conhece a pasta de modelos e as regras de nome, exposto por um contrato pequeno (`list` e `new`) que o terminal, o yazi, o neovim e qualquer programa futuro consomem por adaptadores de poucas linhas.
+Um núcleo único em linha de comando que conhece a pasta de modelos e as regras de nome, exposto por um contrato pequeno (`list`, `new` e `show`) que o terminal, o yazi, o neovim e qualquer programa futuro consomem por adaptadores de poucas linhas.
 
 ## Projeto
 
@@ -113,7 +114,7 @@ graph LR
     Nvim[Neovim<br/>:Janus] --> CLI
     Futuro[Programa futuro] -.-> CLI
     Int --> Nucleo
-    CLI[Contrato<br/>list / new] --> Nucleo[Núcleo]
+    CLI[Contrato<br/>list / new / show] --> Nucleo[Núcleo]
     Nucleo --> Pasta[(~/Modelos)]
     Nucleo --> Man[.janus.toml]
 ```
@@ -121,14 +122,14 @@ graph LR
 ### Componentes
 
 1. **Núcleo**: descobre a pasta, lista os modelos, lê o manifesto, resolve o nome final e copia. Não imprime nada, não lê do teclado e não conhece códigos de saída: devolve valores e erros tipados.
-2. **Linha de comando**: os subcomandos `list` e `new`, a saída em JSON, a tradução de erros em códigos de saída. É o contrato estável. O texto das mensagens vem de um pacote próprio, compartilhado com o modo interativo ([[decisions#DE-21 — As mensagens moram em internal/messages|DE-21]]).
+2. **Linha de comando**: os subcomandos `list`, `new` e `show`, a saída em JSON, a tradução de erros em códigos de saída. É o contrato estável. O texto das mensagens vem de um pacote próprio, compartilhado com o modo interativo ([[decisions#DE-21 — As mensagens moram em internal/messages|DE-21]]).
 3. **Modo interativo**: o frontend de terminal. Chama as funções do núcleo diretamente, dentro do mesmo processo; não executa o próprio binário como subprocesso. O seletor e o campo de nome ficam cada um atrás de uma interface, para serem substituídos nos testes.
 4. **Integrações**: o plugin do neovim e o trecho de configuração do yazi, cada um em sua pasta, com instruções de instalação.
 
 ### Dois níveis de integração
 
 - **Trivial**: qualquer programa que consiga rodar um comando numa pasta reaproveita o modo interativo. É o caso do yazi.
-- **Nativo**: o programa usa `list` e `new` com a própria interface. É o caso do neovim.
+- **Nativo**: o programa usa `list`, `new` e `show` com a própria interface. É o caso do neovim.
 
 ## Fluxos
 
@@ -152,6 +153,8 @@ graph LR
 
 O arquivo nasce no diretório de trabalho do neovim (`:pwd`). Para criar ao lado do arquivo aberto, `:Janus %:h`.
 
+Para preencher um buffer vazio, como o de `nvim novo.tex`, `:JanusFill` abre o mesmo seletor, lê o conteúdo do modelo com `janus show` e o põe no buffer, sem perguntar o nome.
+
 ## Contratos e formatos
 
 ### Linha de comando
@@ -161,6 +164,7 @@ O arquivo nasce no diretório de trabalho do neovim (`:pwd`). Para criar ao lado
 | `janus [--hold]` | Modo interativo |
 | `janus list [--json]` | Lista os modelos |
 | `janus new <id> [--dir <pasta>] [--name <nome>]` | Cria um arquivo a partir de um modelo |
+| `janus show <id>` | Imprime o conteúdo de um modelo ([[decisions#DE-35 — O conteúdo do modelo sai por janus show, byte a byte\|DE-35]]) |
 | `janus --help`, `janus <subcomando> --help` | Imprime a ajuda na saída padrão, código 0 |
 | `janus --version` | Imprime a versão na saída padrão, código 0 ([[decisions#DE-22 — A versão vem do que o Go grava no binário\|DE-22]]) |
 
@@ -304,6 +308,14 @@ Campos novos podem ser acrescentados no futuro. Adaptadores devem ignorar campos
 - Se a cópia falhar no meio, o arquivo parcial é removido e o código é 1.
 - Em caso de sucesso, imprime na saída padrão o caminho absoluto do arquivo criado, seguido de quebra de linha, e nada mais.
 
+### `janus show`
+
+- Imprime na saída padrão o conteúdo do modelo, byte a byte, e nada mais: sem realce, sem aviso e sem quebra de linha acrescentada ([[decisions#DE-35 — O conteúdo do modelo sai por janus show, byte a byte|DE-35]]). Modelo vazio não imprime nada, e modelo binário sai como está. Nos dois casos o código é 0.
+- Aceita só o identificador e `--help`. `--` encerra as opções, para identificadores que comecem com `-`.
+- O identificador é procurado na listagem, como em `janus new`.
+- O modelo é lido inteiro antes de qualquer escrita: uma falha de leitura dá o código 1 e deixa a saída padrão vazia.
+- Não depende do `fzf` nem do `bat`. A prévia do `fzf` continua sendo o subcomando interno ([[decisions#DE-12 — A prévia é produzida pelo próprio binário|DE-12]]), que realça o texto e avisa nos binários e nos vazios.
+
 ### `janus` (modo interativo)
 
 - Exige um terminal: se a entrada padrão ou a saída de erro não forem um terminal, falha com o código 2 e sugere `janus new`. A saída padrão pode estar redirecionada.
@@ -340,6 +352,7 @@ Quando mais de um erro se aplica, vale o primeiro desta ordem de verificação:
 
 - **`list`**: 2, 3, 4, 1.
 - **`new`**: 2, 3, 4, 5, 10, 6, 7, 8, 1.
+- **`show`**: 2, 3, 4, 5, 1.
 - **Modo interativo**: 2, 3, 4, 5, 9, 10, e depois o laço de escolha e nome.
 
 Toda falha escreve na saída de erro uma mensagem em português que cita o item envolvido (caminho, identificador, padrão ou nome) e, quando couber, como corrigir. O texto exato das mensagens não faz parte do contrato; os códigos fazem.
@@ -376,9 +389,21 @@ Plugin Lua em `integrations/nvim/`, sem dependências além do `janus` no `PATH`
 - **Cancelar** o seletor ou o campo de nome não faz nada. Só o `nil` conta como cancelamento: o campo confirmado vazio vai ao `janus`, que responde com o código 7.
 - **Instalação na máquina do autor**: o arquivo `lua/plugins/stage/janus.lua` do pacote `nvim` do dotfiles, uma entrada do `lazy.nvim` com `dir` apontando para `integrations/nvim` no worktree da `main` (`~/Projetos/dev/janus/janus`), sem atalho e sem carregamento preguiçoso.
 
+### Neovim: comando `:JanusFill`
+
+Preenche o buffer atual, vazio, com o conteúdo de um modelo ([[decisions#DE-36 — O :JanusFill só preenche um buffer vazio|DE-36]]). Mora no mesmo plugin, e `plugin/janus.lua` o registra sem carregar a lógica. Os requisitos estão em [[nvim|requisitos do neovim]], de FR-NVIM-08 a FR-NVIM-11 e em NFR-NVIM-04.
+
+- **Argumentos**: nenhum.
+- **Buffer**: só recebe o modelo o buffer vazio, com uma linha e nenhum caractere, e modificável. Com conteúdo ou `nomodifiable`, o comando avisa antes do seletor, sem rodar o `janus`, e nada muda.
+- **Seletor**: o mesmo do `:Janus`, com o mesmo título e as mesmas regras para a lista vazia e para o JSON inválido. Nenhum modelo pergunta o nome.
+- **Conteúdo**: `janus show -- <id>`. A saída com um byte nulo, ou vazia, vira um aviso, e o buffer não muda ([[decisions#DE-37 — Modelo binário ou vazio não vai para o buffer|DE-37]]).
+- **Preenchimento**: o buffer é conferido de novo, porque pode ter mudado ou fechado enquanto o seletor estava aberto. Se mudou ou fechou, o comando avisa e nada muda; senão, o buffer recebe as linhas da saída. A quebra de linha final não vira uma linha vazia. A troca é um único passo de desfazer, o cursor fica na linha 1 e o `filetype` não muda. O `\r\n` vira `\n`, e ao salvar quem decide o formato é o buffer: o resultado não é uma cópia byte a byte do modelo, que é o que o `:Janus` cria.
+- **Falha**: como no `:Janus`, para o `list` e para o `show`. Um erro ao trocar o conteúdo do buffer vira uma notificação de erro com o motivo.
+- **Cancelar** o seletor não faz nada.
+
 ## Tratamento de erros
 
-| Situação | Modo interativo | Contrato (`list` / `new`) |
+| Situação | Modo interativo | Contrato (`list` / `new` / `show`) |
 |---|---|---|
 | Destino já existe | Avisa e pede outro nome | Código 8 |
 | Usuário cancela | Sai em silêncio, código 130 | Não se aplica |
@@ -438,6 +463,9 @@ info.dev/react; script; simple.html
 | 21 | Idem: cancelar no seletor, e cancelar no campo | Código 130, nada criado, nenhuma mensagem de erro |
 | 22 | Modo interativo sem `fzf` no `PATH` | Código 9 |
 | 23 | Prévia de `3d/fatiar.3mf` e de `Empty File` | Uma linha de aviso em cada caso, sem conteúdo cru |
+| 24 | `janus show "info.ai/agents/react.AGENTS.md"` | Imprime só o conteúdo do modelo, byte a byte; código 0 |
+| 25 | `janus show "Empty File"` e `janus show "3d/fatiar.3mf"` | Saída vazia no primeiro, e os bytes do binário como estão, com os nulos, no segundo; código 0 nos dois |
+| 26 | `janus show "nao/existe"` | Código 5; saída padrão vazia |
 
 ### Roteiro de verificação manual: yazi
 
@@ -456,10 +484,13 @@ info.dev/react; script; simple.html
 3. Rodar `:Janus` e escolher um modelo `ask`. O campo traz a sugestão; ao confirmar, o arquivo abre.
 4. Com um arquivo de uma subpasta aberto, rodar `:Janus %:h`. O arquivo nasce nessa subpasta.
 5. Cancelar no seletor e cancelar no campo de nome. Nada é criado e não há mensagem.
+6. Abrir o neovim com um arquivo novo, como `nvim novo.md`, e rodar `:JanusFill`. Escolher um modelo de texto: o buffer recebe o conteúdo, e `:w` grava o arquivo.
+7. Rodar `:JanusFill` de novo, no buffer que agora tem conteúdo. Aparece o aviso, sem o seletor, e nada muda.
+8. Num buffer vazio, rodar `:JanusFill` e escolher um modelo binário. Aparece o aviso, e o buffer continua vazio.
 
 ## Testes
 
-- **Núcleo e linha de comando**: automatizados, cobrindo os cenários 01 a 17 e os casos de borda de [[#Contratos e formatos]] (itens ocultos, links simbólicos, ordem da listagem, cada regra de nome, cada código de saída e a ordem de verificação entre eles).
+- **Núcleo e linha de comando**: automatizados, cobrindo os cenários 01 a 17 e 24 a 26 e os casos de borda de [[#Contratos e formatos]] (itens ocultos, links simbólicos, ordem da listagem, cada regra de nome, cada código de saída e a ordem de verificação entre eles).
 - **Modo interativo**: automatizado com substitutos para o seletor e para o campo de nome, cobrindo os cenários 18 a 23.
 - **Integrações**: verificação manual pelos dois roteiros acima. O plugin do neovim também tem testes automatizados, em modo headless, sem framework, rodados na versão instalada e no neovim 0.10: `nvim --clean --headless -l integrations/nvim/tests/run.lua`, a partir da raiz do repositório ([[decisions#DE-29 — O plugin do neovim tem testes headless, sem framework|DE-29]]).
 - Os testes montam a pasta de modelos em pasta temporária. Nenhum teste lê a pasta de modelos real nem a pasta pessoal do usuário.
@@ -582,3 +613,4 @@ Documentação consultada: [atalhos e comando `shell` do yazi](https://yazi-rs.g
 - **2026-11-18**: no desenho de [[roadmap|RM-01.02]], a recusa da pasta de modelos ficou em `DestinationDir` ([[decisions#DE-26 — A recusa da pasta de modelos mora em DestinationDir|DE-26]]), e as entregas do roadmap passaram a usar a branch `feat/rm-NN.NN_<slug>` e o worktree do herdr ([[decisions#DE-25 — A branch de entrega do roadmap leva o ID e mora no worktree do herdr|DE-25]], que resolve [[technical-debts|DT-11]]). Os requisitos do yazi ganharam arquivo próprio, [[yazi|requisitos do yazi]], e o roteiro manual do yazi ganhou os passos 6, da pasta de modelos, e 7, do menu do `c`. O contrato não mudou.
 - **2026-11-20**: no desenho de [[roadmap|RM-01.03]], o plugin do neovim ganhou as decisões de [[decisions#DE-27 — O :Janus completa pastas com uma função própria|DE-27]] a [[decisions#DE-31 — No neovim, o código 10 aparece depois do seletor|DE-31]] e um arquivo de requisitos, [[nvim|requisitos do neovim]]. Mudanças na seção do neovim: a completação de pastas é feita por uma função própria, porque `complete = 'dir'` expande o argumento antes do plugin e quebra o `:Janus %:h` num buffer sem nome (DE-27); o `janus` roda de forma síncrona (DE-28); o `new` recebe as opções com `=` e o identificador depois de `--`; os títulos terminam com dois-pontos; o plugin avisa quando falta o `janus`, quando a lista vem vazia ou não é JSON e quando o `:edit` falha (DE-30); e o código 10 aparece depois do seletor (DE-31). O plugin ganhou testes headless, que rodam também no neovim 0.10 (DE-29). O contrato do binário não mudou.
 - **2026-11-21**: na revisão da primeira tarefa de [[roadmap|RM-01.03]], a completação do `:Janus` passou a escapar os espaços ([[decisions#DE-32 — A completação do :Janus escapa os espaços|DE-32]]): o neovim só passa à função de completar o trecho depois do último espaço sem escape, e sem o escape a completação não descia numa pasta com espaço. Na revisão da segunda tarefa, o escape passou a ser o do `fnameescape`, porque `$`, `[` e `\` no nome não voltavam iguais pelo `expand()`, e o `expand()` passou a ignorar o `'wildignore'`, que mandava o arquivo para o diretório de trabalho ([[decisions#DE-33 — A pasta do :Janus volta igual da completação e ignora o 'wildignore'|DE-33]]). Na revisão da terceira, as notificações passaram a levar só o motivo, o `janus` morto por um sinal passou a ser falha, e o `:edit` que falha com o buffer aberto passou a ser um aviso ([[decisions#DE-34 — As notificações do plugin dizem o motivo, sem o contexto interno do neovim|DE-34]]). O contrato do binário não mudou.
+- **2026-11-26**: no desenho de [[roadmap|RM-02.01]], o contrato ganhou `janus show <id>`, que imprime o conteúdo do modelo byte a byte ([[decisions#DE-35 — O conteúdo do modelo sai por janus show, byte a byte|DE-35]]), e o plugin do neovim ganhou `:JanusFill`, que preenche o buffer vazio com esse conteúdo ([[decisions#DE-36 — O :JanusFill só preenche um buffer vazio|DE-36]], [[decisions#DE-37 — Modelo binário ou vazio não vai para o buffer|DE-37]]). Mudanças nesta spec: a tabela da linha de comando, a seção de `janus show`, a ordem de verificação do `show`, os cenários 24 a 26, a seção do `:JanusFill`, o fluxo do neovim e os passos 6 a 8 do roteiro manual do neovim. A prévia continua interna. Mudança de contrato: o subcomando novo; `list` e `new` não mudaram.
