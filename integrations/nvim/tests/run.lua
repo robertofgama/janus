@@ -496,7 +496,7 @@ test("warns and skips the selector when the buffer has content (FR-NVIM-09)", fu
 		calls.notify = {}
 		vim.api.nvim_buf_set_lines(0, 0, -1, false, content)
 		vim.cmd("JanusFill")
-		notified(WARN, ":JanusFill")
+		notified(WARN, "vazio", ":JanusFill")
 		eq(nil, calls.select, "seletor")
 		eq(content, buffer(), "buffer")
 	end
@@ -505,7 +505,7 @@ end)
 test("warns and skips the selector when the buffer is not modifiable (FR-NVIM-09)", function()
 	vim.bo.modifiable = false
 	vim.cmd("JanusFill")
-	notified(WARN, ":JanusFill")
+	notified(WARN, "modificado", ":JanusFill")
 	eq(nil, calls.select, "seletor")
 end)
 
