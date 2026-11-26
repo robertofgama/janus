@@ -60,3 +60,15 @@ func parseArgs(command string, args []string, options map[string]bool) (parsed, 
 	}
 	return p, nil
 }
+
+// idArg devolve o identificador, o único argumento posicional de p, ou o uso incorreto do
+// subcomando command quando falta ou sobra argumento (FR-CLI-01).
+func idArg(command string, p parsed) (string, error) {
+	switch {
+	case len(p.args) == 0:
+		return "", &failure.UsageError{Problem: failure.MissingArgument, Arg: "<id>", Command: command}
+	case len(p.args) > 1:
+		return "", &failure.UsageError{Problem: failure.UnexpectedArgument, Arg: p.args[1], Command: command}
+	}
+	return p.args[0], nil
+}

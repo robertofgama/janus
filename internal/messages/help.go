@@ -9,6 +9,7 @@ Uso:
   janus list [--json]       lista os modelos
   janus new <id> [--dir <pasta>] [--name <nome>]
                             cria um arquivo a partir de um modelo, sem perguntar nada
+  janus show <id>           imprime o conteúdo de um modelo
   janus <subcomando> --help mostra a ajuda do subcomando
   janus --version           mostra a versão
 
@@ -45,6 +46,15 @@ sobrescreve.
   --dir <pasta>   pasta onde o arquivo nasce; sem ela, a pasta atual
   --name <nome>   nome do arquivo; obrigatório quando o modelo não tem nome fixo. A
                   extensão do modelo é acrescentada quando falta.
+
+Use -- antes de um identificador que começa com "-".
+`
+
+// ShowHelp é a ajuda de `janus show --help` (FR-CLI-14).
+const ShowHelp = `Uso: janus show <id>
+
+Imprime o conteúdo do modelo <id>, byte a byte, sem realce nem aviso, para outros
+programas. É o que o :JanusFill do neovim põe no buffer.
 
 Use -- antes de um identificador que começa com "-".
 `

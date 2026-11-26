@@ -1,5 +1,7 @@
 package core
 
+import "os"
+
 // NameMode diz como o nome final de um modelo é decidido.
 type NameMode string
 
@@ -27,4 +29,11 @@ func (t Template) ReferenceExtension() string {
 		return extension(t.FixedName)
 	}
 	return extension(t.File)
+}
+
+// Content lê o conteúdo inteiro do modelo, byte a byte, sem conversão (DE-05). Quem imprime
+// lê tudo antes de escrever, para que uma falha de leitura deixe a saída vazia (DE-35): os
+// modelos são pequenos, e copiar em fluxo deixaria parte do conteúdo na saída.
+func (t Template) Content() ([]byte, error) {
+	return os.ReadFile(t.Path)
 }

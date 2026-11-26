@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"gitlab.com/rg-dev/janus/internal/core"
-	"gitlab.com/rg-dev/janus/internal/failure"
 	"gitlab.com/rg-dev/janus/internal/messages"
 )
 
@@ -19,17 +18,15 @@ func runNew(args []string, sys System) error {
 	if p.has("help") {
 		return printAlone(sys, "new", "--help", args, messages.NewHelp)
 	}
-	switch {
-	case len(p.args) == 0:
-		return &failure.UsageError{Problem: failure.MissingArgument, Arg: "<id>", Command: "new"}
-	case len(p.args) > 1:
-		return &failure.UsageError{Problem: failure.UnexpectedArgument, Arg: p.args[1], Command: "new"}
+	id, err := idArg("new", p)
+	if err != nil {
+		return err
 	}
 	cat, err := loadCatalog(sys)
 	if err != nil {
 		return err
 	}
-	tpl, err := cat.Find(p.args[0])
+	tpl, err := cat.Find(id)
 	if err != nil {
 		return err
 	}

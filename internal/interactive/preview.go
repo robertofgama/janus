@@ -3,7 +3,6 @@ package interactive
 import (
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 
 	"gitlab.com/rg-dev/janus/internal/core"
@@ -56,11 +55,10 @@ func Preview(id string, d PreviewDeps) error {
 		cmd.Stderr = d.Stdout
 		return cmd.Run()
 	}
-	f, err := os.Open(t.Path)
+	content, err := t.Content()
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	_, err = io.Copy(d.Stdout, f)
+	_, err = d.Stdout.Write(content)
 	return err
 }

@@ -31,7 +31,7 @@ func exitCode(err error) int {
 
 func TestBinary(t *testing.T) {
 	bin := build(t)
-	testfixture.Use(t)
+	templates := testfixture.Use(t)
 
 	t.Run("lists the templates (NFR-CLI-05)", func(t *testing.T) {
 		out, err := exec.Command(bin, "list").Output()
@@ -45,6 +45,14 @@ func TestBinary(t *testing.T) {
 		out, err := exec.Command(bin, "new", "info.ai/agents/react.AGENTS.md", "--dir", dest).Output()
 		if want := filepath.Join(dest, "AGENTS.md") + "\n"; err != nil || string(out) != want {
 			t.Errorf("got %q, %v", out, err)
+		}
+	})
+
+	t.Run("prints the content of a template (NFR-CLI-05)", func(t *testing.T) {
+		const id = "info.ai/agents/react.AGENTS.md"
+		out, err := exec.Command(bin, "show", id).Output()
+		if want := testfixture.Read(t, filepath.Join(templates, id)); err != nil || string(out) != want {
+			t.Errorf("got %q, %v; want %q", out, err, want)
 		}
 	})
 

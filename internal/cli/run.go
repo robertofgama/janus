@@ -39,6 +39,8 @@ func runCommand(name string, args []string, sys System) error {
 		return runList(args, sys)
 	case "new":
 		return runNew(args, sys)
+	case "show":
+		return runShow(args, sys)
 	case interactive.PreviewCommand:
 		return runPreview(args, sys)
 	}
