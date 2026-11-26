@@ -55,6 +55,11 @@ local function ls(dir)
 	return names
 end
 
+-- As linhas do buffer atual.
+local function buffer()
+	return vim.api.nvim_buf_get_lines(0, 0, -1, false)
+end
+
 -- O janus da árvore, e nunca o do ~/go/bin. Sem o go no PATH, o vim.system lança um erro do
 -- Lua, que sem o pcall sairia como falha de teste (1), e não como falha do ambiente (2).
 local bin = tmp .. "/bin"
@@ -73,6 +78,13 @@ write(templates .. "/.janus.toml", '[names]\n"info.ai/agents/*" = "AGENTS.md"\n'
 write(templates .. "/info.ai/agents/react.AGENTS.md", "# AGENTS do react\n")
 write(templates .. "/direito/01.2. Civ. Contestação.tex", "\\documentclass{article}\n")
 write(templates .. "/-traço.txt", "traço\n")
+-- Os modelos do :JanusFill: um binário, um com \r\n, um com linhas vazias no meio e no fim,
+-- um sem a quebra de linha final e um vazio (FR-NVIM-08, FR-NVIM-10).
+write(templates .. "/fill/binário.bin", "PK\3\4\0\0fatiar")
+write(templates .. "/fill/crlf.txt", "linha 1\r\nlinha 2\r\n")
+write(templates .. "/fill/linhas.txt", "um\n\ntrês\n\n")
+write(templates .. "/fill/sem-quebra.txt", "linha 1\nlinha 2")
+write(templates .. "/fill/vazio", "")
 vim.env.XDG_TEMPLATES_DIR = templates
 
 -- Substitutos. answers diz o que responder: answers.select é o id a escolher, e nil cancela;
@@ -123,6 +135,10 @@ end
 
 local ERROR, WARN = vim.log.levels.ERROR, vim.log.levels.WARN
 local FIXED, ASK, DASH = "info.ai/agents/react.AGENTS.md", "direito/01.2. Civ. Contestação.tex", "-traço.txt"
+local BINARY, CRLF, LINES, NOEOL, EMPTY =
+	"fill/binário.bin", "fill/crlf.txt", "fill/linhas.txt", "fill/sem-quebra.txt", "fill/vazio"
+-- Os identificadores que o seletor recebe, na ordem da listagem.
+local IDS = { DASH, ASK, BINARY, CRLF, LINES, NOEOL, EMPTY, FIXED }
 
 -- Cada teste roda numa pasta de destino vazia, que é também o diretório de trabalho, sem
 -- buffers, com o ambiente e as opções do começo, e com o grupo de autocomandos janus-test
@@ -175,7 +191,7 @@ end)
 test("creates a fixed template in the working dir and opens it (FR-NVIM-01)", function(dest)
 	answers.select = FIXED
 	vim.cmd("Janus")
-	eq({ DASH, ASK, FIXED }, calls.select.ids, "ids no seletor")
+	eq(IDS, calls.select.ids, "ids no seletor")
 	eq("Modelo: ", calls.select.prompt, "título do seletor")
 	eq(nil, calls.input, "campo de nome")
 	eq({ "AGENTS.md" }, ls(dest), "pasta de destino")
@@ -306,7 +322,7 @@ end)
 test("notifies code 10 only after the selector (FR-NVIM-04, DE-31)", function(dest)
 	answers.select = FIXED
 	vim.cmd("Janus nao-existe")
-	eq({ DASH, ASK, FIXED }, calls.select.ids, "ids no seletor")
+	eq(IDS, calls.select.ids, "ids no seletor")
 	notified(ERROR, dest .. "/nao-existe")
 end)
 
@@ -385,6 +401,58 @@ test("warns when an autocommand fails after opening the file (FR-NVIM-07, DE-34)
 	vim.cmd("Janus")
 	notified(WARN, dest .. "/AGENTS.md", "falha-do-autocomando")
 	eq(dest .. "/AGENTS.md", vim.api.nvim_buf_get_name(0), "buffer aberto")
+end)
+
+test("registers :JanusFill without loading the logic (NFR-NVIM-04)", function()
+	eq(2, vim.fn.exists(":JanusFill"), "exists(':JanusFill')")
+	eq(false, logic_loaded_with_plugin, "lógica carregada junto com o plugin")
+end)
+
+test("fills the empty buffer with the chosen template, without asking the name (FR-NVIM-08)", function(dest)
+	answers.select = FIXED
+	vim.cmd("JanusFill")
+	eq(IDS, calls.select.ids, "ids no seletor")
+	eq("Modelo: ", calls.select.prompt, "título do seletor")
+	eq(nil, calls.input, "campo de nome")
+	eq({ "# AGENTS do react" }, buffer(), "buffer")
+	eq({ 1, 0 }, vim.api.nvim_win_get_cursor(0), "cursor")
+	eq(true, vim.bo.modified, "buffer modificado")
+	eq("", vim.bo.filetype, "filetype")
+	eq({}, ls(dest), "pasta de destino")
+	eq({}, calls.notify, "notificações")
+end)
+
+test("fills with an ask template without the name prompt (FR-NVIM-08)", function()
+	answers.select = ASK
+	vim.cmd("JanusFill")
+	eq(nil, calls.input, "campo de nome")
+	eq({ "\\documentclass{article}" }, buffer(), "buffer")
+	eq({}, calls.notify, "notificações")
+end)
+
+test("drops only the final line break and undoes in one step (FR-NVIM-08)", function()
+	answers.select = LINES
+	vim.cmd("JanusFill")
+	eq({ "um", "", "três", "" }, buffer(), "modelo com linhas vazias")
+	vim.cmd("silent undo")
+	eq({ "" }, buffer(), "buffer depois de um undo")
+	vim.cmd("enew")
+	answers.select = NOEOL
+	vim.cmd("JanusFill")
+	eq({ "linha 1", "linha 2" }, buffer(), "modelo sem quebra de linha final")
+end)
+
+test("turns \\r\\n into lines without \\r (FR-NVIM-08)", function()
+	answers.select = CRLF
+	vim.cmd("JanusFill")
+	eq({ "linha 1", "linha 2" }, buffer(), "buffer")
+end)
+
+test("fills with a dash-prefixed id after -- (NFR-NVIM-04)", function()
+	answers.select = DASH
+	vim.cmd("JanusFill")
+	eq({ "traço" }, buffer(), "buffer")
+	eq({}, calls.notify, "notificações")
 end)
 
 say(("%d testes, %d falhas"):format(count, failures))

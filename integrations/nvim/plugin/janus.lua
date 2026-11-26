@@ -1,5 +1,6 @@
--- Registra o comando :Janus [pasta]. A lógica mora em lua/janus/init.lua e só é carregada
--- quando o comando roda, para que abrir o neovim não custe nada (NFR-NVIM-03).
+-- Registra os comandos :Janus [pasta] e :JanusFill. A lógica mora em lua/janus/init.lua e
+-- só é carregada quando um deles roda, para que abrir o neovim não custe nada (NFR-NVIM-03,
+-- NFR-NVIM-04).
 if vim.g.loaded_janus then
 	return
 end
@@ -18,4 +19,11 @@ end, {
 		return vim.tbl_map(vim.fn.fnameescape, vim.fn.getcompletion(arg_lead, "dir"))
 	end,
 	desc = "Cria um arquivo a partir de um modelo do Janus",
+})
+
+vim.api.nvim_create_user_command("JanusFill", function()
+	require("janus").fill()
+end, {
+	nargs = 0,
+	desc = "Preenche o buffer vazio com um modelo do Janus",
 })

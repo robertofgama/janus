@@ -1,7 +1,9 @@
 -- Plugin do Janus para o neovim: :Janus [pasta] escolhe um modelo com vim.ui.select,
 -- pergunta o nome com vim.ui.input quando o modelo é ask, cria o arquivo com janus new e o
--- abre. O plugin só usa o contrato, janus list --json e janus new: quem conhece a pasta de
--- modelos, o manifesto e as regras de nome é o binário (DE-03, NFR-NVIM-01).
+-- abre; :JanusFill escolhe um modelo do mesmo jeito e põe o conteúdo dele, lido com janus
+-- show, no buffer vazio. O plugin só usa o contrato, janus list --json, janus new e janus
+-- show: quem conhece a pasta de modelos, o manifesto e as regras de nome é o binário (DE-03,
+-- NFR-NVIM-01, NFR-NVIM-04).
 local M = {}
 
 -- Todo texto ao usuário fica aqui, como o do binário fica em internal/messages (DE-30).
@@ -30,8 +32,8 @@ local function reason(err, pattern)
 	return vim.trim(tostring(err):match(pattern) or tostring(err))
 end
 
--- Roda o janus e espera o fim (DE-28): list e new levam milissegundos e não leem a entrada
--- padrão. Devolve a saída padrão, ou nil depois de notificar a falha: o executável que não
+-- Roda o janus e espera o fim (DE-28): list, new e show levam milissegundos e não leem a
+-- entrada padrão. Devolve a saída padrão, ou nil depois de notificar a falha: o executável que não
 -- roda, que o vim.system acusa com um erro do Lua, e o janus morto por um sinal (FR-NVIM-07,
 -- DE-34), ou um código diferente de 0, com a mensagem que o janus escreveu na saída de erro
 -- (FR-NVIM-04).
@@ -99,9 +101,10 @@ local function create(id, dir, name)
 	end
 end
 
--- Entrada do comando :Janus. arg é o texto digitado depois do comando, ou "".
-function M.run(arg)
-	local dir = destination_dir(arg or "")
+-- Abre o seletor com os modelos de janus list --json e chama on_choice com o escolhido. O
+-- :Janus e o :JanusFill oferecem os mesmos modelos, do mesmo jeito (DE-36). Cancelar o
+-- seletor não faz nada (FR-NVIM-05).
+local function choose(on_choice)
 	local out = janus({ "list", "--json" })
 	if not out then
 		return
@@ -121,21 +124,45 @@ function M.run(arg)
 			return template.id
 		end,
 	}, function(template)
-		-- Cancelar o seletor ou o campo de nome não faz nada (FR-NVIM-05).
-		if not template then
-			return
+		if template then
+			on_choice(template)
 		end
+	end)
+end
+
+-- Entrada do comando :Janus. arg é o texto digitado depois do comando, ou "".
+function M.run(arg)
+	local dir = destination_dir(arg or "")
+	choose(function(template)
 		if template.name.mode ~= "ask" then
 			create(template.id, dir)
 			return
 		end
 		vim.ui.input({ prompt = text.name_prompt, default = template.name.suggestion }, function(name)
-			-- Só nil é cancelamento: o campo vazio vai ao janus, que julga o nome (DE-30).
+			-- Cancelar o campo não faz nada (FR-NVIM-05). Só nil é cancelamento: o campo vazio
+			-- vai ao janus, que julga o nome (DE-30).
 			if name == nil then
 				return
 			end
 			create(template.id, dir, name)
 		end)
+	end)
+end
+
+-- Entrada do comando :JanusFill: troca o conteúdo do buffer atual pelo do modelo escolhido,
+-- lido com janus show, sem perguntar nome (DE-36).
+function M.fill()
+	local buf = vim.api.nvim_get_current_buf()
+	choose(function(template)
+		local out = janus({ "show", "--", template.id })
+		if not out then
+			return
+		end
+		-- A quebra de linha final termina a última linha, e não abre uma linha vazia. O
+		-- vim.system com text = true já trocou \r\n por \n, e ao salvar quem decide o
+		-- formato é o buffer (DE-36).
+		local lines = vim.split((out:gsub("\n$", "")), "\n", { plain = true })
+		vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
 	end)
 end
 
