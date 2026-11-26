@@ -19,6 +19,12 @@ local text = {
 	signal = "janus foi interrompido pelo sinal %d.",
 	not_opened = "Arquivo criado em %s, mas não foi aberto: %s",
 	opened_anyway = "Arquivo criado e aberto em %s, mas um autocomando falhou: %s",
+	buf_not_empty = "O buffer não está vazio, e o :JanusFill só preenche um buffer vazio.",
+	buf_not_modifiable = "O buffer não pode ser modificado.",
+	buf_closed = "O buffer foi fechado durante a escolha do modelo.",
+	template_binary = "O modelo %s é binário e não vai para o buffer.",
+	template_empty = "O modelo %s está vazio, e o buffer não mudou.",
+	not_filled = "O buffer não foi preenchido: %s",
 }
 
 local function notify(msg, level)
@@ -151,13 +157,52 @@ function M.run(arg)
 	end)
 end
 
--- Entrada do comando :JanusFill: troca o conteúdo do buffer atual pelo do modelo escolhido,
--- lido com janus show, sem perguntar nome (DE-36).
+-- Por que o buffer buf não pode receber o modelo, ou nil quando pode (FR-NVIM-09): só o
+-- buffer vazio, com uma linha e nenhum caractere, e modificável recebe o modelo, para que o
+-- :JanusFill nunca apague o que o usuário escreveu (DE-36).
+local function refusal(buf)
+	if not vim.api.nvim_buf_is_valid(buf) or not vim.api.nvim_buf_is_loaded(buf) then
+		return text.buf_closed
+	end
+	if vim.api.nvim_buf_line_count(buf) > 1 or vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] ~= "" then
+		return text.buf_not_empty
+	end
+	if not vim.bo[buf].modifiable then
+		return text.buf_not_modifiable
+	end
+end
+
+-- Entrada do comando :JanusFill: troca o conteúdo do buffer atual, vazio, pelo do modelo
+-- escolhido, lido com janus show, sem perguntar nome (DE-36).
 function M.fill()
 	local buf = vim.api.nvim_get_current_buf()
+	-- Antes do seletor, para ninguém escolher um modelo à toa. Ao contrário do código 10
+	-- (DE-31), a regra é sobre o neovim, que o plugin conhece.
+	local why = refusal(buf)
+	if why then
+		notify(why, vim.log.levels.WARN)
+		return
+	end
 	choose(function(template)
 		local out = janus({ "show", "--", template.id })
 		if not out then
+			return
+		end
+		-- Texto com byte nulo não serve como linhas de um buffer, e o modelo vazio não tem o
+		-- que pôr nele. A saída inteira é conferida, e não só o começo, como na prévia (DE-37).
+		if out:find("\0", 1, true) then
+			notify(text.template_binary:format(template.id), vim.log.levels.WARN)
+			return
+		end
+		if out == "" then
+			notify(text.template_empty:format(template.id), vim.log.levels.WARN)
+			return
+		end
+		-- O seletor pode ser uma janela flutuante, e o buffer pode ter mudado ou fechado
+		-- enquanto ela estava aberta.
+		why = refusal(buf)
+		if why then
+			notify(why, vim.log.levels.WARN)
 			return
 		end
 		-- A quebra de linha final termina a última linha, e não abre uma linha vazia. O \r\n
@@ -165,7 +210,10 @@ function M.fill()
 		-- vim.system troca por pedaço lido do pipe e partiria um \r\n na divisa entre dois
 		-- pedaços. Ao salvar, quem decide o formato é o buffer (DE-36).
 		local lines = vim.split((out:gsub("\r\n", "\n"):gsub("\n$", "")), "\n", { plain = true })
-		vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+		local ok, err = pcall(vim.api.nvim_buf_set_lines, buf, 0, -1, false, lines)
+		if not ok then
+			notify(text.not_filled:format(vim.trim(tostring(err))), vim.log.levels.ERROR)
+		end
 	end)
 end
 

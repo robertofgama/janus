@@ -88,11 +88,16 @@ write(templates .. "/fill/vazio", "")
 vim.env.XDG_TEMPLATES_DIR = templates
 
 -- Substitutos. answers diz o que responder: answers.select é o id a escolher, e nil cancela;
--- answers.input é o texto confirmado, e nil cancela. calls grava o que eles receberam.
+-- answers.input é o texto confirmado, e nil cancela. answers.meanwhile, quando existe, roda
+-- antes da resposta do seletor, como o que o usuário faria com o seletor aberto. calls grava
+-- o que eles receberam.
 local calls, answers
 
 vim.ui.select = function(items, opts, on_choice)
 	calls.select = { ids = vim.tbl_map(opts.format_item, items), prompt = opts.prompt }
+	if answers.meanwhile then
+		answers.meanwhile()
+	end
 	for i, item in ipairs(items) do
 		if opts.format_item(item) == answers.select then
 			return on_choice(item, i)
@@ -483,6 +488,117 @@ test("fills with a dash-prefixed id after -- (NFR-NVIM-04)", function()
 	vim.cmd("JanusFill")
 	eq({ "traço" }, buffer(), "buffer")
 	eq({}, calls.notify, "notificações")
+end)
+
+test("warns and skips the selector when the buffer has content (FR-NVIM-09)", function()
+	for _, content in ipairs({ "x", " " }) do
+		calls.notify = {}
+		vim.api.nvim_buf_set_lines(0, 0, -1, false, { content })
+		vim.cmd("JanusFill")
+		notified(WARN, ":JanusFill")
+		eq(nil, calls.select, "seletor")
+		eq({ content }, buffer(), "buffer")
+	end
+end)
+
+test("warns and skips the selector when the buffer is not modifiable (FR-NVIM-09)", function()
+	vim.bo.modifiable = false
+	vim.cmd("JanusFill")
+	notified(WARN, "modificado")
+	eq(nil, calls.select, "seletor")
+end)
+
+test("warns and keeps what was written during the selection (FR-NVIM-09)", function()
+	answers.select = FIXED
+	answers.meanwhile = function()
+		vim.api.nvim_buf_set_lines(0, 0, -1, false, { "escrito durante a escolha" })
+	end
+	vim.cmd("JanusFill")
+	notified(WARN, ":JanusFill")
+	eq({ "escrito durante a escolha" }, buffer(), "buffer")
+end)
+
+test("warns when the buffer is closed during the selection (FR-NVIM-09)", function(dest)
+	-- O :edit e o :enew reaproveitam o buffer vazio sem nome. Com outro.txt aberto antes, o
+	-- :enew cria o buffer do :JanusFill, e o :bwipeout o apaga e põe outro.txt no lugar.
+	vim.cmd.edit("outro.txt")
+	vim.cmd.enew()
+	answers.select = FIXED
+	answers.meanwhile = function()
+		vim.cmd("bwipeout!")
+	end
+	vim.cmd("JanusFill")
+	notified(WARN, "fechado")
+	eq(dest .. "/outro.txt", vim.api.nvim_buf_get_name(0), "buffer atual")
+	eq({ "" }, buffer(), "buffer atual")
+end)
+
+test("warns and keeps the buffer empty for a binary template (FR-NVIM-10)", function()
+	answers.select = BINARY
+	vim.cmd("JanusFill")
+	notified(WARN, BINARY)
+	eq({ "" }, buffer(), "buffer")
+	eq(false, vim.bo.modified, "buffer modificado")
+end)
+
+test("warns and keeps the buffer empty for an empty template (FR-NVIM-10)", function()
+	answers.select = EMPTY
+	vim.cmd("JanusFill")
+	notified(WARN, EMPTY)
+	eq({ "" }, buffer(), "buffer")
+	eq(false, vim.bo.modified, "buffer modificado")
+end)
+
+test("does nothing when the selector of :JanusFill is cancelled (FR-NVIM-11)", function()
+	vim.cmd("JanusFill")
+	eq({ "" }, buffer(), "buffer")
+	eq(false, vim.bo.modified, "buffer modificado")
+	eq({}, calls.notify, "notificações")
+end)
+
+test("notifies the manifest error of :JanusFill without opening the selector (FR-NVIM-11)", function()
+	local invalid = tmp .. "/modelos-invalido-fill"
+	write(invalid .. "/.janus.toml", "[outra]\n")
+	write(invalid .. "/Empty File", "")
+	vim.env.XDG_TEMPLATES_DIR = invalid
+	vim.cmd("JanusFill")
+	notified(ERROR, "outra")
+	eq(nil, calls.select, "seletor")
+end)
+
+test("notifies the janus show error and keeps the buffer empty (FR-NVIM-11)", function()
+	local gone = tmp .. "/modelos-apagado"
+	write(gone .. "/sumiu.txt", "conteúdo\n")
+	vim.env.XDG_TEMPLATES_DIR = gone
+	answers.select = "sumiu.txt"
+	answers.meanwhile = function()
+		os.remove(gone .. "/sumiu.txt")
+	end
+	vim.cmd("JanusFill")
+	notified(ERROR, "sumiu.txt")
+	eq({ "" }, buffer(), "buffer")
+end)
+
+test("notifies when janus is not in the PATH for :JanusFill (FR-NVIM-11)", function()
+	local empty = tmp .. "/sem-janus-fill"
+	vim.fn.mkdir(empty, "p")
+	vim.env.PATH = empty
+	vim.cmd("JanusFill")
+	notified(ERROR, "PATH")
+	eq(nil, calls.select, "seletor")
+end)
+
+test("notifies the reason when the buffer cannot be filled (FR-NVIM-11)", function()
+	local set_lines = vim.api.nvim_buf_set_lines
+	vim.api.nvim_buf_set_lines = function()
+		error("falha-do-set-lines", 0)
+	end
+	answers.select = FIXED
+	local ok, err = pcall(vim.cmd, "JanusFill")
+	vim.api.nvim_buf_set_lines = set_lines
+	assert(ok, err)
+	notified(ERROR, "falha-do-set-lines")
+	eq({ "" }, buffer(), "buffer")
 end)
 
 say(("%d testes, %d falhas"):format(count, failures))
