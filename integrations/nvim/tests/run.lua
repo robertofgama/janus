@@ -505,7 +505,7 @@ end)
 test("warns and skips the selector when the buffer is not modifiable (FR-NVIM-09)", function()
 	vim.bo.modifiable = false
 	vim.cmd("JanusFill")
-	notified(WARN, "modificado")
+	notified(WARN, ":JanusFill")
 	eq(nil, calls.select, "seletor")
 end)
 
@@ -515,7 +515,7 @@ test("warns and keeps what was written during the selection (FR-NVIM-09)", funct
 		vim.api.nvim_buf_set_lines(0, 0, -1, false, { "escrito durante a escolha" })
 	end
 	vim.cmd("JanusFill")
-	notified(WARN, ":JanusFill")
+	notified(WARN, "mudou")
 	eq({ "escrito durante a escolha" }, buffer(), "buffer")
 end)
 

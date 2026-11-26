@@ -20,7 +20,8 @@ local text = {
 	not_opened = "Arquivo criado em %s, mas não foi aberto: %s",
 	opened_anyway = "Arquivo criado e aberto em %s, mas um autocomando falhou: %s",
 	buf_not_empty = "O buffer não está vazio, e o :JanusFill só preenche um buffer vazio.",
-	buf_not_modifiable = "O buffer não pode ser modificado.",
+	buf_not_modifiable = "O buffer não pode ser modificado, e o :JanusFill não o preenche.",
+	buf_changed = "O buffer mudou durante a escolha do modelo, e o :JanusFill não o preencheu.",
 	buf_closed = "O buffer foi fechado durante a escolha do modelo.",
 	template_binary = "O modelo %s é binário e não vai para o buffer.",
 	template_empty = "O modelo %s está vazio, e o buffer não mudou.",
@@ -202,7 +203,8 @@ function M.fill()
 		-- enquanto ela estava aberta.
 		why = refusal(buf)
 		if why then
-			notify(why, vim.log.levels.WARN)
+			-- Aqui, um buffer que não está vazio ganhou conteúdo durante a escolha.
+			notify(why == text.buf_not_empty and text.buf_changed or why, vim.log.levels.WARN)
 			return
 		end
 		-- A quebra de linha final termina a última linha, e não abre uma linha vazia. O \r\n
