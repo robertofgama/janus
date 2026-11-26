@@ -36,9 +36,11 @@ end
 -- entrada padrão. Devolve a saída padrão, ou nil depois de notificar a falha: o executável
 -- que não roda, que o vim.system acusa com um erro do Lua, e o janus morto por um sinal
 -- (FR-NVIM-07, DE-34), ou um código diferente de 0, com a mensagem que o janus escreveu na
--- saída de erro (FR-NVIM-04).
+-- saída de erro (FR-NVIM-04). A saída vem crua, sem o text = true: ele troca \r\n por \n em
+-- cada pedaço lido do pipe, e o janus só escreve \n; quem troca o \r\n do conteúdo de um
+-- modelo é o :JanusFill, uma vez só (DE-36).
 local function janus(args)
-	local ok, proc = pcall(vim.system, vim.list_extend({ "janus" }, args), { text = true })
+	local ok, proc = pcall(vim.system, vim.list_extend({ "janus" }, args))
 	if not ok then
 		local why = reason(proc, "(E%u+: [^(\n]*)")
 		notify(why:find("^ENOENT") and text.not_found or text.not_run:format(why), vim.log.levels.ERROR)
@@ -159,9 +161,9 @@ function M.fill()
 			return
 		end
 		-- A quebra de linha final termina a última linha, e não abre uma linha vazia. O \r\n
-		-- vira \n na saída inteira: o text = true do vim.system troca por pedaço lido, e um
-		-- \r\n partido entre dois pedaços deixaria um \r no buffer. Ao salvar, quem decide o
-		-- formato é o buffer (DE-36).
+		-- vira \n uma vez só, na saída inteira, que a função janus lê crua: o text = true do
+		-- vim.system troca por pedaço lido do pipe e partiria um \r\n na divisa entre dois
+		-- pedaços. Ao salvar, quem decide o formato é o buffer (DE-36).
 		local lines = vim.split((out:gsub("\r\n", "\n"):gsub("\n$", "")), "\n", { plain = true })
 		vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
 	end)

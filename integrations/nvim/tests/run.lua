@@ -468,6 +468,16 @@ test("drops every \\r of a \\r\\n output larger than one read of the pipe (FR-NV
 	end
 end)
 
+test("keeps a lone \\r before \\r\\n, as :edit does (FR-NVIM-08)", function()
+	-- A troca de \r\n por \n acontece uma vez só: repetida, x\r\r\n viraria x, e não x\r.
+	local double = tmp .. "/modelos-crlf-duplo"
+	write(double .. "/duplo.txt", "x\r\r\ny\r\n")
+	vim.env.XDG_TEMPLATES_DIR = double
+	answers.select = "duplo.txt"
+	vim.cmd("JanusFill")
+	eq({ "x\r", "y" }, buffer(), "buffer")
+end)
+
 test("fills with a dash-prefixed id after -- (NFR-NVIM-04)", function()
 	answers.select = DASH
 	vim.cmd("JanusFill")
