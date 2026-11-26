@@ -434,8 +434,10 @@ test("drops only the final line break and undoes in one step (FR-NVIM-08)", func
 	answers.select = LINES
 	vim.cmd("JanusFill")
 	eq({ "um", "", "três", "" }, buffer(), "modelo com linhas vazias")
+	eq({ 1, 0 }, vim.api.nvim_win_get_cursor(0), "cursor")
 	vim.cmd("silent undo")
 	eq({ "" }, buffer(), "buffer depois de um undo")
+	eq(false, vim.bo.modified, "buffer modificado depois de um undo")
 	vim.cmd("enew")
 	answers.select = NOEOL
 	vim.cmd("JanusFill")

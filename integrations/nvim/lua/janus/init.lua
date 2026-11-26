@@ -33,10 +33,10 @@ local function reason(err, pattern)
 end
 
 -- Roda o janus e espera o fim (DE-28): list, new e show levam milissegundos e não leem a
--- entrada padrão. Devolve a saída padrão, ou nil depois de notificar a falha: o executável que não
--- roda, que o vim.system acusa com um erro do Lua, e o janus morto por um sinal (FR-NVIM-07,
--- DE-34), ou um código diferente de 0, com a mensagem que o janus escreveu na saída de erro
--- (FR-NVIM-04).
+-- entrada padrão. Devolve a saída padrão, ou nil depois de notificar a falha: o executável
+-- que não roda, que o vim.system acusa com um erro do Lua, e o janus morto por um sinal
+-- (FR-NVIM-07, DE-34), ou um código diferente de 0, com a mensagem que o janus escreveu na
+-- saída de erro (FR-NVIM-04).
 local function janus(args)
 	local ok, proc = pcall(vim.system, vim.list_extend({ "janus" }, args), { text = true })
 	if not ok then
