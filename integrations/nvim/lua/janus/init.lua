@@ -158,10 +158,11 @@ function M.fill()
 		if not out then
 			return
 		end
-		-- A quebra de linha final termina a última linha, e não abre uma linha vazia. O
-		-- vim.system com text = true já trocou \r\n por \n, e ao salvar quem decide o
+		-- A quebra de linha final termina a última linha, e não abre uma linha vazia. O \r\n
+		-- vira \n na saída inteira: o text = true do vim.system troca por pedaço lido, e um
+		-- \r\n partido entre dois pedaços deixaria um \r no buffer. Ao salvar, quem decide o
 		-- formato é o buffer (DE-36).
-		local lines = vim.split((out:gsub("\n$", "")), "\n", { plain = true })
+		local lines = vim.split((out:gsub("\r\n", "\n"):gsub("\n$", "")), "\n", { plain = true })
 		vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
 	end)
 end

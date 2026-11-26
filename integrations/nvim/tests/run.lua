@@ -448,6 +448,24 @@ test("turns \\r\\n into lines without \\r (FR-NVIM-08)", function()
 	eq({ "linha 1", "linha 2" }, buffer(), "buffer")
 end)
 
+test("drops every \\r of a \\r\\n output larger than one read of the pipe (FR-NVIM-08)", function()
+	-- O vim.system lê a saída em pedaços de 64 KiB, e o text = true troca \r\n por \n em cada
+	-- pedaço: com o \r no último byte de um pedaço, o \n fica no seguinte. A pasta de modelos é
+	-- própria, para não mudar a lista do seletor dos outros testes.
+	local big = tmp .. "/modelos-crlf-grande"
+	write(big .. "/grande.txt", "a" .. string.rep(string.rep("a", 4094) .. "\r\n", 32))
+	vim.env.XDG_TEMPLATES_DIR = big
+	answers.select = "grande.txt"
+	vim.cmd("JanusFill")
+	local lines = buffer()
+	eq(32, #lines, "número de linhas")
+	for i, line in ipairs(lines) do
+		if line:find("\r", 1, true) then
+			error(("a linha %d termina com \\r"):format(i))
+		end
+	end
+end)
+
 test("fills with a dash-prefixed id after -- (NFR-NVIM-04)", function()
 	answers.select = DASH
 	vim.cmd("JanusFill")
