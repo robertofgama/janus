@@ -27,7 +27,7 @@ Os termos do domínio do Janus. A coluna Inglês dá o nome do termo no código,
 | **Pasta de destino** | *destination dir* | A pasta onde o arquivo nasce: a de `--dir`, ou a atual. |
 | **Destino** | *destination* | O caminho do arquivo a criar: a pasta de destino mais o nome final. |
 | **Núcleo** | *core* | A parte do programa que descobre, lista, resolve nomes e copia. |
-| **Contrato** | *contract* | Os subcomandos não interativos `list` e `new`, com suas saídas e códigos. |
+| **Contrato** | *contract* | Os subcomandos não interativos `list`, `new` e `show`, com suas saídas e códigos. |
 | **Modo interativo** | *interactive mode* | O comando `janus` sem subcomando: seletor, campo de nome e criação. |
 | **Seletor** | *selector* | Onde o usuário escolhe o modelo: o `fzf` no terminal, `vim.ui.select` no neovim. |
 | **Campo de nome** | *name prompt* | Onde o usuário confirma ou edita o nome, a partir de um valor inicial. |

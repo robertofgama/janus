@@ -68,8 +68,10 @@ O que a linha de comando (`internal/cli`) deve atender: ler os argumentos, rodar
 
 - **NFR-CLI-01** ✅ — **A saída padrão leva só o resultado.** Lista, JSON, caminho criado, ajuda ou versão. Avisos e erros vão para a saída de erro. É o que permite `nvim (janus …)` no fish. (registrada em 2026-11-16; atendido em 2026-11-16)
   - *Critério:* em todo teste da linha de comando, a saída padrão é exatamente o resultado esperado, ou vazia na falha.
+  - *Nota:* desde [[roadmap|RM-02.01]], o resultado inclui o conteúdo do modelo, impresso por `show` (FR-CLI-13 e FR-CLI-15).
 - **NFR-CLI-02** ✅ — **`list` e `new` não dependem de `fzf` nem de `bat`.** (registrada em 2026-11-16; atendido em 2026-11-16)
   - *Critério:* com `PATH` apontando para uma pasta vazia, os cenários 01 a 03 passam.
+  - *Nota:* o `show`, de [[roadmap|RM-02.01]], também não depende deles; o caso está em FR-CLI-13.
 - **NFR-CLI-03** ✅ — **As mensagens ficam num lugar só.** Todo texto ao usuário, inclusive a ajuda, é em português do Brasil e mora em `internal/messages`. (registrada em 2026-11-16; atendido em 2026-11-16)
   - *Critério:* revisão do código: nenhum texto ao usuário fora de `internal/messages`.
   - *Nota:* [[decisions#DE-11 — Contrato em inglês, mensagens em português|DE-11]] e [[decisions#DE-21 — As mensagens moram em internal/messages|DE-21]].

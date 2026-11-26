@@ -16,7 +16,7 @@ Janus é um comando em Go, `janus`, que cria arquivos a partir da pasta XDG de m
 Só o núcleo conhece os modelos.
 
 - O núcleo descobre a pasta, lista, lê o manifesto, resolve o nome final e copia. Não imprime, não lê do teclado e não conhece códigos de saída: devolve valores e erros tipados.
-- A linha de comando (`list`, `new`) traduz esses erros em mensagens e códigos de saída.
+- A linha de comando (`list`, `new`, `show`) traduz esses erros em mensagens e códigos de saída.
 - O modo interativo chama o núcleo no mesmo processo, nunca o próprio binário como subprocesso. O seletor (`fzf`) e o campo de nome ficam atrás de interfaces, para serem substituídos nos testes.
 - Os adaptadores (yazi, neovim) nunca percorrem a pasta de modelos nem leem o `.janus.toml`: usam o modo interativo, ou `janus list --json`, `janus new` e `janus show`.
 - A prévia do `fzf` vem de um subcomando interno do próprio binário, chamado com o identificador; ele não aparece na ajuda e não é contrato (DE-12). Nunca passe o caminho do modelo ao `bat` na linha de comando do `fzf`: os nomes têm espaço e `;`.
@@ -33,7 +33,7 @@ Só o núcleo conhece os modelos.
 
 - Go 1.27 no mínimo.
 - Biblioteca padrão primeiro. A única dependência externa é `github.com/BurntSushi/toml`, para ler o manifesto (DE-18); qualquer outra precisa de um DE antes de entrar. O campo de nome é o próprio `fzf`, sem biblioteca de edição de linha (DE-17).
-- `fzf` é obrigatório só no modo interativo, e `bat` é opcional, para realçar a prévia. `list` e `new` não dependem de nenhum dos dois.
+- `fzf` é obrigatório só no modo interativo, e `bat` é opcional, para realçar a prévia. `list`, `new` e `show` não dependem de nenhum dos dois.
 - O plugin do neovim é em Lua, compatível com o neovim 0.10 (por causa de `vim.system`) e sem dependência além do `janus` no `PATH`.
 - O módulo Go é `gitlab.com/rg-dev/janus`, igual ao remoto `origin` (DE-16). Trocar um exige trocar o outro no mesmo commit.
 
