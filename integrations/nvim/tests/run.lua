@@ -451,9 +451,9 @@ test("turns \\r\\n into lines without \\r (FR-NVIM-08)", function()
 end)
 
 test("drops every \\r of a \\r\\n output larger than one read of the pipe (FR-NVIM-08)", function()
-	-- O vim.system lê a saída em pedaços de 64 KiB, e o text = true troca \r\n por \n em cada
-	-- pedaço: com o \r no último byte de um pedaço, o \n fica no seguinte. A pasta de modelos é
-	-- própria, para não mudar a lista do seletor dos outros testes.
+	-- O vim.system lê a saída em pedaços de 64 KiB, e o text = true, que o plugin não usa,
+	-- trocaria \r\n por \n em cada pedaço: com o \r no último byte de um pedaço, o \n fica no
+	-- seguinte. A pasta de modelos é própria, para não mudar a lista do seletor dos outros testes.
 	local big = tmp .. "/modelos-crlf-grande"
 	write(big .. "/grande.txt", "a" .. string.rep(string.rep("a", 4094) .. "\r\n", 32))
 	vim.env.XDG_TEMPLATES_DIR = big

@@ -177,7 +177,7 @@ Decisões do Janus, cada uma com o motivo e as alternativas rejeitadas. As de DE
 ### DE-28 — O plugin do neovim roda o janus de forma síncrona
 
 - **Decisão:** uma única função de `lua/janus/init.lua` roda o `janus`, com `vim.system({'janus', …}):wait()` dentro de `pcall`, lendo a saída crua ([[#DE-36 — O :JanusFill só preenche um buffer vazio|DE-36]]). O fluxo segue pelos callbacks de `vim.ui.select` e `vim.ui.input`.
-- **Por quê:** `list` e `new` levam milissegundos e não leem a entrada padrão. O código fica linear, e os testes respondem aos substitutos do seletor e do campo na hora, sem `vim.wait`. Se o neovim congelar a ponto de incomodar, como num sistema de arquivos lento, a troca para a forma assíncrona fica restrita a essa função.
+- **Por quê:** `list` e `new`, e desde [[roadmap|RM-02.01]] o `show`, levam milissegundos e não leem a entrada padrão. O código fica linear, e os testes respondem aos substitutos do seletor e do campo na hora, sem `vim.wait`. Se o neovim congelar a ponto de incomodar, como num sistema de arquivos lento, a troca para a forma assíncrona fica restrita a essa função.
 - **Rejeitadas:** a forma assíncrona, com `vim.system(cmd, opts, on_exit)` e `vim.schedule` antes de tocar na interface, que só ganha num sistema de arquivos lento e aninha um callback a cada passo; o modo interativo num terminal flutuante (`:terminal janus`), que é o nível trivial de integração, quando o neovim existe para provar o nível nativo ([[bootstrap#Dois níveis de integração]]), e que ainda obrigaria o plugin a achar o caminho criado na saída do terminal.
 
 ### DE-29 — O plugin do neovim tem testes headless, sem framework
