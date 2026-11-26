@@ -62,7 +62,7 @@ func TestShow(t *testing.T) {
 			item string
 		}{
 			{[]string{"show"}, "<id>"},
-			{[]string{"show", react, "b"}, "b"},
+			{[]string{"show", react, "extra"}, "extra"},
 			{[]string{"show", react, "--json"}, "--json"},
 			{[]string{"show", "--dir", "x", react}, "--dir"},
 			{[]string{"show", "-x.md"}, "-x.md"},
@@ -97,7 +97,7 @@ func TestShow(t *testing.T) {
 		run(t, "show", react).wantFailure(t, 1, react)
 	})
 
-	t.Run("fails with 1 when stdout cannot be written (FR-CLI-15)", func(t *testing.T) {
+	t.Run("fails with 1 when stdout cannot be written (FR-CLI-10)", func(t *testing.T) {
 		setup(t)
 		runWith(t, func(s *System) { s.Stdout = failingWriter{} }, "show", react).wantFailure(t, 1, "disco cheio")
 	})

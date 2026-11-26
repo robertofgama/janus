@@ -1,5 +1,6 @@
-// Package cli é a linha de comando: lê os argumentos, roda list, new, show e o modo interativo e
-// traduz os erros em códigos de saída. É o contrato de que os adaptadores dependem.
+// Package cli é a linha de comando: lê os argumentos, roda list, new, show e o modo
+// interativo e traduz os erros em códigos de saída. É o contrato de que os adaptadores
+// dependem.
 package cli
 
 import (

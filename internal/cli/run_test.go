@@ -135,4 +135,10 @@ func TestPreviewCommand(t *testing.T) {
 			t.Errorf("got %+v", r)
 		}
 	})
+
+	t.Run("rejects a missing or an extra id (FR-TUI-12)", func(t *testing.T) {
+		setup(t)
+		run(t, interactive.PreviewCommand).wantFailure(t, 2, "<id>")
+		run(t, interactive.PreviewCommand, "a", "extra").wantFailure(t, 2, "extra")
+	})
 }
