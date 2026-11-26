@@ -24,7 +24,7 @@ O MVP está pronto: núcleo, terminal, yazi e neovim ([RM-01.01 a RM-01.03](docs
 go install ./cmd/janus
 ```
 
-O binário vai para `~/go/bin`. Em tempo de execução, o modo interativo precisa do `fzf`; o `bat`, se existir, realça a prévia. `list` e `new` não dependem de nenhum dos dois.
+O binário vai para `~/go/bin`. Em tempo de execução, o modo interativo precisa do `fzf`; o `bat`, se existir, realça a prévia. `list`, `new` e `show` não dependem de nenhum dos dois.
 
 ## Uso
 
@@ -33,6 +33,7 @@ janus                          # escolhe um modelo com o fzf e cria o arquivo na
 janus list                     # lista os modelos, um por linha
 janus list --json              # lista os modelos em JSON, para outros programas
 janus new <id> --name <nome>   # cria sem perguntar nada
+janus show <id>                # imprime o conteúdo de um modelo
 janus --help                   # ajuda, com os códigos de saída
 ```
 
@@ -44,7 +45,7 @@ Tecle `c` e depois `m` no yazi para criar um arquivo, a partir de um modelo, na 
 
 ## Neovim
 
-`:Janus` cria um arquivo, a partir de um modelo, no diretório de trabalho do neovim, e o abre; `:Janus %:h` cria ao lado do arquivo aberto. A instalação do plugin está em [integrations/nvim](integrations/nvim/README.md).
+`:Janus` cria um arquivo, a partir de um modelo, no diretório de trabalho do neovim, e o abre; `:Janus %:h` cria ao lado do arquivo aberto. A instalação do plugin está em [integrations/nvim](integrations/nvim/README.md). `:JanusFill` preenche um buffer vazio, como o de `nvim novo.tex`, com o conteúdo de um modelo.
 
 ## Nomes fixos
 

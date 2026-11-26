@@ -1,6 +1,6 @@
 # Janus no neovim
 
-Plugin do neovim com o comando `:Janus [pasta]`: escolha um modelo da pasta de modelos no seletor do neovim, confirme o nome quando o modelo não tiver nome fixo, e o arquivo é criado e aberto.
+Plugin do neovim com dois comandos. `:Janus [pasta]` cria um arquivo: escolha um modelo da pasta de modelos no seletor do neovim, confirme o nome quando o modelo não tiver nome fixo, e o arquivo é criado e aberto. `:JanusFill` preenche o buffer atual, quando ele está vazio, com o conteúdo do modelo escolhido.
 
 ## Requisitos
 
@@ -45,13 +45,15 @@ Plugin do neovim com o comando `:Janus [pasta]`: escolha um modelo da pasta de m
 - Se o arquivo já existe, ou se algo falha, uma notificação mostra a mensagem do `janus`, e nada muda. A exceção é a abertura: se só o `:edit` falhar, o arquivo já foi criado, e a notificação diz onde.
 - Cancelar o seletor ou o campo de nome não faz nada.
 - Dentro da pasta de modelos o Janus recusa criar o arquivo, mas a recusa só aparece depois da escolha do modelo.
+- `:JanusFill` preenche o buffer atual com o conteúdo do modelo escolhido, sem perguntar o nome: é o caso de `nvim novo.tex`, em que o arquivo já tem nome e só falta o modelo. Só o buffer vazio recebe o modelo. Com qualquer conteúdo, o comando avisa e não abre o seletor, e um modelo binário ou vazio também só gera um aviso. Um `u` desfaz o preenchimento inteiro, e ao salvar valem o formato e a codificação do buffer.
 
 O seletor e o campo são os do neovim (`vim.ui.select` e `vim.ui.input`). Plugins como o telescope-ui-select, o dressing ou o snacks trocam um deles ou os dois, e o Janus usa o que estiver configurado.
 
-O plugin não cria atalho. Para ter um:
+O plugin não cria atalhos. Para ter os dois:
 
 ```lua
 vim.keymap.set("n", "<leader>jn", "<cmd>Janus<cr>", { desc = "Novo arquivo a partir de modelo" })
+vim.keymap.set("n", "<leader>jf", "<cmd>JanusFill<cr>", { desc = "Preencher o buffer com um modelo" })
 ```
 
 ## Testes
@@ -69,4 +71,5 @@ O script compila o `janus` da árvore e usa uma pasta de modelos temporária: n�
 - **"janus não encontrado no PATH":** o neovim foi aberto por um lançador gráfico que não leva o `~/go/bin` no `PATH`. Abra o neovim pelo terminal, ou ponha o `~/go/bin` no `PATH` da sessão gráfica. `:echo exepath("janus")` mostra o `janus` que o neovim enxerga; vazio quer dizer que ele não enxerga nenhum.
 - **`:Janus` não existe (E492):** o plugin não foi carregado. Com o lazy.nvim, confira o `dir` e o `name` da entrada e o `:Lazy`; sem gerenciador, confira a linha do `runtimepath` no `init.lua` (`:echo &runtimepath` mostra se a pasta entrou).
 - **`:Janus %:h` num buffer sem nome cria o arquivo no diretório de trabalho:** é o esperado. Sem arquivo aberto, `%:h` não tem pasta, e o comando volta ao `:pwd`.
-- **Um erro do Janus aparece como `E5108`, com *stack trace*:** o `:Janus` foi chamado por `vim.cmd`, ou pelo comando que o lazy.nvim cria quando a entrada tem `cmd = "Janus"`, com o `vim.notify` padrão, que transforma o erro em exceção. Use `<cmd>Janus<cr>` no atalho, ou um plugin de notificações, como o noice ou o nvim-notify.
+- **Um erro do Janus aparece como `E5108`, com *stack trace*:** o `:Janus` ou o `:JanusFill` foi chamado por `vim.cmd`, ou pelo comando que o lazy.nvim cria quando a entrada tem `cmd = "Janus"`, com o `vim.notify` padrão, que transforma o erro em exceção. Use `<cmd>Janus<cr>` ou `<cmd>JanusFill<cr>` no atalho, ou um plugin de notificações, como o noice ou o nvim-notify.
+- **`:JanusFill` notifica "subcomando desconhecido: show":** o `janus` do `PATH` é anterior ao `janus show`. Instale de novo com `go install ./cmd/janus`, na raiz do repositório do Janus.
