@@ -46,12 +46,12 @@ O que a linha de comando (`internal/cli`) deve atender: ler os argumentos, rodar
 
 ### `show`
 
-- **FR-CLI-13** ⬜ — **`show` imprime o conteúdo do modelo e nada mais.** Byte a byte, sem `bat`, sem aviso e sem quebra de linha acrescentada. O modelo vazio dá a saída vazia, e o binário sai como está. O código é 0. (registrada em 2026-11-26)
+- **FR-CLI-13** ✅ — **`show` imprime o conteúdo do modelo e nada mais.** Byte a byte, sem `bat`, sem aviso e sem quebra de linha acrescentada. O modelo vazio dá a saída vazia, e o binário sai como está. O código é 0. (registrada em 2026-11-26; atendido em 2026-11-26)
   - *Critério:* cenários 24 e 25; com um modelo `-x.md` na pasta, `show -- -x.md` imprime o conteúdo dele; com `PATH` apontando para uma pasta vazia, o cenário 24 passa.
   - *Nota:* [[decisions#DE-35 — O conteúdo do modelo sai por janus show, byte a byte|DE-35]]. O `show` não usa o `bat` nem a prévia interna, que continua fora do contrato.
-- **FR-CLI-14** ⬜ — **`show` aceita só o identificador e `--help`.** `--` encerra as opções, e qualquer outra opção é uso incorreto. `janus show --help` imprime a ajuda do subcomando, e `janus --help` cita o `show`. (registrada em 2026-11-26)
+- **FR-CLI-14** ✅ — **`show` aceita só o identificador e `--help`.** `--` encerra as opções, e qualquer outra opção é uso incorreto. `janus show --help` imprime a ajuda do subcomando, e `janus --help` cita o `show`. (registrada em 2026-11-26; atendido em 2026-11-26)
   - *Critério:* dão código 2: `janus show`, `janus show a b`, `janus show a --json`, `janus show --dir x a`, `janus show -x.md` e `janus show --help a`; `janus show --help` sai com 0, com a ajuda na saída padrão e a saída de erro vazia; a ajuda de `janus --help` cita `show` e não cita `__preview`.
-- **FR-CLI-15** ⬜ — **Os erros do `show` seguem a ordem 2, 3, 4, 5, 1, com a saída padrão vazia.** O identificador é procurado na listagem ([[core|FR-CORE-15]]), e uma falha ao ler o modelo dá o código 1. O modelo é lido inteiro antes de qualquer escrita, então a falha não deixa parte do conteúdo na saída padrão. (registrada em 2026-11-26)
+- **FR-CLI-15** ✅ — **Os erros do `show` seguem a ordem 2, 3, 4, 5, 1, com a saída padrão vazia.** O identificador é procurado na listagem ([[core|FR-CORE-15]]), e uma falha ao ler o modelo dá o código 1. O modelo é lido inteiro antes de qualquer escrita, então a falha não deixa parte do conteúdo na saída padrão. (registrada em 2026-11-26; atendido em 2026-11-26)
   - *Critério:* cenário 26; `show ../x` e `show .janus.toml` dão 5; uso incorreto com pasta de modelos ruim dá 2; pasta de modelos ruim com manifesto inválido dá 3; manifesto inválido com identificador inexistente dá 4; um modelo sem permissão de leitura dá 1; em cada caso, a saída padrão fica vazia e a saída de erro contém o item citado, como o identificador no 5.
 
 ### Erros
