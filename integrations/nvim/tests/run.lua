@@ -458,7 +458,8 @@ end)
 test("drops every \\r of a \\r\\n output larger than one read of the pipe (FR-NVIM-08)", function()
 	-- O vim.system lê a saída em pedaços de 64 KiB, e o text = true, que o plugin não usa,
 	-- trocaria \r\n por \n em cada pedaço: com o \r no último byte de um pedaço, o \n fica no
-	-- seguinte. A pasta de modelos é própria, para não mudar a lista do seletor dos outros testes.
+	-- seguinte. A pasta de modelos é própria, para não mudar a lista do seletor dos outros
+	-- testes.
 	local big = tmp .. "/modelos-crlf-grande"
 	write(big .. "/grande.txt", "a" .. string.rep(string.rep("a", 4094) .. "\r\n", 32))
 	vim.env.XDG_TEMPLATES_DIR = big
@@ -491,13 +492,13 @@ test("fills with a dash-prefixed id after -- (NFR-NVIM-04)", function()
 end)
 
 test("warns and skips the selector when the buffer has content (FR-NVIM-09)", function()
-	for _, content in ipairs({ "x", " " }) do
+	for _, content in ipairs({ { "x" }, { " " }, { "", "x" } }) do
 		calls.notify = {}
-		vim.api.nvim_buf_set_lines(0, 0, -1, false, { content })
+		vim.api.nvim_buf_set_lines(0, 0, -1, false, content)
 		vim.cmd("JanusFill")
 		notified(WARN, ":JanusFill")
 		eq(nil, calls.select, "seletor")
-		eq({ content }, buffer(), "buffer")
+		eq(content, buffer(), "buffer")
 	end
 end)
 
@@ -533,12 +534,37 @@ test("warns when the buffer is closed during the selection (FR-NVIM-09)", functi
 	eq({ "" }, buffer(), "buffer atual")
 end)
 
+test("warns when the buffer is unloaded during the selection (FR-NVIM-09)", function()
+	-- O :bdelete deixa o buffer na lista, mas descarregado: para o :JanusFill, ele também foi
+	-- fechado. Com outro.txt aberto antes, o :enew cria o buffer do :JanusFill.
+	vim.cmd.edit("outro.txt")
+	vim.cmd.enew()
+	answers.select = FIXED
+	answers.meanwhile = function()
+		vim.cmd("bdelete!")
+	end
+	vim.cmd("JanusFill")
+	notified(WARN, "fechado")
+end)
+
 test("warns and keeps the buffer empty for a binary template (FR-NVIM-10)", function()
 	answers.select = BINARY
 	vim.cmd("JanusFill")
 	notified(WARN, BINARY)
 	eq({ "" }, buffer(), "buffer")
 	eq(false, vim.bo.modified, "buffer modificado")
+end)
+
+test("warns for a null byte past the first 8000 bytes (FR-NVIM-10)", function()
+	-- A prévia só olha os primeiros 8000 bytes; o :JanusFill olha a saída inteira (DE-37). A
+	-- pasta de modelos é própria, para não mudar a lista do seletor dos outros testes.
+	local late = tmp .. "/modelos-nulo-tarde"
+	write(late .. "/tarde.bin", string.rep("a", 9000) .. "\0")
+	vim.env.XDG_TEMPLATES_DIR = late
+	answers.select = "tarde.bin"
+	vim.cmd("JanusFill")
+	notified(WARN, "tarde.bin")
+	eq({ "" }, buffer(), "buffer")
 end)
 
 test("warns and keeps the buffer empty for an empty template (FR-NVIM-10)", function()
