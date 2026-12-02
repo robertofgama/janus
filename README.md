@@ -47,6 +47,10 @@ Tecle `c` e depois `m` no yazi para criar um arquivo, a partir de um modelo, na 
 
 `:Janus` cria um arquivo, a partir de um modelo, no diretório de trabalho do neovim, e o abre; `:Janus %:h` cria ao lado do arquivo aberto. A instalação do plugin está em [integrations/nvim](integrations/nvim/README.md). `:JanusFill` preenche um buffer vazio, como o de `nvim novo.tex`, com o conteúdo de um modelo.
 
+## Fish
+
+No fish, o `Tab` completa `janus new` e `janus show` com os identificadores dos modelos, além dos subcomandos e das opções. A instalação da completação está em [integrations/fish](integrations/fish/README.md).
+
 ## Nomes fixos
 
 Sem configuração, todo modelo pergunta o nome, sugerindo o do próprio arquivo. Para dar um nome fixo, crie `.janus.toml` na raiz da pasta de modelos:
