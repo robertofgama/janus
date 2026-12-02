@@ -33,6 +33,7 @@ O que foi conferido e o que não foi:
 | Como a GLib lê o `user-dirs.dirs` | Código de `glib/gutilsprivate.c` lido em 2026-11-16 ([[decisions#DE-20 — O user-dirs.dirs é lido como a GLib lê\|DE-20]]) |
 | APIs do neovim usadas pelo plugin (`vim.system`, `expand()`, completação do comando, `fnameescape`) | Executadas no neovim 0.12.5, em modo headless, em 2026-11-19, no desenho de [[roadmap\|RM-01.03]]: `complete = 'dir'` expande o argumento antes do plugin ([[decisions#DE-27 — O :Janus completa pastas com uma função própria\|DE-27]]), e o `vim.system` lança um erro do Lua quando o executável não existe ([[decisions#DE-30 — O plugin do neovim avisa nos casos que o contrato não cobre\|DE-30]]). Em 2026-11-21, os testes do plugin passaram no 0.10.0, no 0.10.4 e no 0.12.5, e o roteiro manual rodou no neovim do autor ([[rm-01.03-manual-check]]) |
 | APIs do neovim usadas pelo `:JanusFill` (a saída do `vim.system`, com e sem `text = true`, `nvim_buf_set_lines`, a detecção do `filetype` no `:w`) | Executadas no neovim 0.12.5, em modo headless, em 2026-11-26, no desenho de [[roadmap\|RM-02.01]]: o `text = true` troca `\r\n` por `\n` em cada pedaço lido do pipe, e não na saída inteira, por isso o plugin lê a saída crua; o byte nulo passa; a troca do buffer vazio é um único passo de desfazer, com o cursor na linha 1 e o `filetype` intocado; o buffer `nomodifiable` e o que não existe dão erro do Lua; e o `:w nome.tex` de um buffer sem nome detecta o `filetype` ([[decisions#DE-36 — O :JanusFill só preenche um buffer vazio\|DE-36]]). Em 2026-11-26, os testes do plugin passaram no 0.10.0, no 0.10.4 e no 0.12.6, e o roteiro manual rodou no neovim do autor, com a pasta de dados isolada ([[rm-02.01-manual-check]]) |
+| Comportamento da completação do fish (`complete -C`, `commandline -xpc`, `fish_complete_path`, `__fish_complete_directories`) | Executado num protótipo no fish 4.9.3, sem a configuração do autor, em 2026-12-02, no desenho de [[roadmap\|RM-02.02]]: o arquivo carrega pelo `fish_complete_path`, os identificadores com espaço, acento e `;` completam, o fish os casa pelo começo e, sem nenhum casamento pelo começo, por qualquer trecho, o `--dir` completa só pastas nas duas formas, e o `janus list` que falha não escreve nada na saída de erro ([[decisions#DE-38 — O autocompletar do fish é um arquivo de completação que só usa janus list\|DE-38]], [[decisions#DE-39 — O Tab do fish só oferece o que o janus aceitaria, e fica em silêncio na falha\|DE-39]]). A versão mínima 4.0 vem do CHANGELOG do fish 4.9.3 e ainda não rodou ([[decisions#DE-40 — A integração do fish tem testes headless, sem framework, no fish 4.0 e no instalado\|DE-40]]) |
 
 ## Problema
 
@@ -92,6 +93,7 @@ janus/
 │   ├── interactive/      ← modo interativo: seletor, campo de nome, prévia
 │   └── testfixture/      ← a pasta de modelos de teste, usada pelos testes dos outros pacotes
 ├── integrations/
+│   ├── fish/             ← completação (completions/janus.fish), testes e instruções
 │   ├── nvim/             ← plugin Lua (plugin/janus.lua, lua/janus/init.lua), testes e instruções
 │   └── yazi/             ← trecho de keymap.toml e instruções
 ├── docs/                 ← estrutura padrão da casa
@@ -112,6 +114,7 @@ graph LR
     Term[Terminal] --> Int[Modo interativo<br/>fzf + nome]
     Yazi[Yazi<br/>atalho] --> Int
     Nvim[Neovim<br/>:Janus, :JanusFill] --> CLI
+    Fish[Fish<br/>Tab] --> CLI
     Futuro[Programa futuro] -.-> CLI
     Int --> Nucleo
     CLI[Contrato<br/>list / new / show] --> Nucleo[Núcleo]
@@ -124,12 +127,12 @@ graph LR
 1. **Núcleo**: descobre a pasta, lista os modelos, lê o manifesto, resolve o nome final e copia. Não imprime nada, não lê do teclado e não conhece códigos de saída: devolve valores e erros tipados.
 2. **Linha de comando**: os subcomandos `list`, `new` e `show`, a saída em JSON, a tradução de erros em códigos de saída. É o contrato estável. O texto das mensagens vem de um pacote próprio, compartilhado com o modo interativo ([[decisions#DE-21 — As mensagens moram em internal/messages|DE-21]]).
 3. **Modo interativo**: o frontend de terminal. Chama as funções do núcleo diretamente, dentro do mesmo processo; não executa o próprio binário como subprocesso. O seletor e o campo de nome ficam cada um atrás de uma interface, para serem substituídos nos testes.
-4. **Integrações**: o plugin do neovim e o trecho de configuração do yazi, cada um em sua pasta, com instruções de instalação.
+4. **Integrações**: o plugin do neovim, o trecho de configuração do yazi e a completação do fish, cada um em sua pasta, com instruções de instalação.
 
 ### Dois níveis de integração
 
 - **Trivial**: qualquer programa que consiga rodar um comando numa pasta reaproveita o modo interativo. É o caso do yazi.
-- **Nativo**: o programa usa `list`, `new` e `show` com a própria interface. É o caso do neovim.
+- **Nativo**: o programa usa `list`, `new` e `show` com a própria interface. É o caso do neovim e do fish, que completa os identificadores com `list`.
 
 ## Fluxos
 
@@ -154,6 +157,12 @@ graph LR
 O arquivo nasce no diretório de trabalho do neovim (`:pwd`). Para criar ao lado do arquivo aberto, `:Janus %:h`.
 
 Para preencher um buffer vazio, como o de `nvim novo.tex`, `:JanusFill` abre o mesmo seletor, lê o conteúdo do modelo com `janus show` e o põe no buffer, sem perguntar o nome.
+
+### Fish
+
+1. O usuário digita `janus new ` ou `janus show ` e tecla `Tab`.
+2. O fish roda `janus list` e oferece os identificadores, casando-os com o que já foi digitado.
+3. O identificador escolhido entra na linha escapado, e o usuário segue com as opções e o `Enter`.
 
 ## Contratos e formatos
 
@@ -401,6 +410,32 @@ Preenche o buffer atual, vazio, com o conteúdo de um modelo ([[decisions#DE-36 
 - **Falha**: como no `:Janus`, para o `list` e para o `show`. Um erro ao trocar o conteúdo do buffer vira uma notificação de erro com o motivo.
 - **Cancelar** o seletor não faz nada.
 
+### Fish: autocompletar
+
+Arquivo de completação em `integrations/fish/completions/janus.fish`, que o fish carrega pelo nome do comando no primeiro `Tab` depois de `janus` ([[decisions#DE-38 — O autocompletar do fish é um arquivo de completação que só usa janus list|DE-38]]). A pasta `completions/` só tem esse arquivo. Versão mínima do fish: 4.0, por causa do `commandline -x` ([[decisions#DE-40 — A integração do fish tem testes headless, sem framework, no fish 4.0 e no instalado|DE-40]]). Os requisitos estão em [[fish|requisitos do fish]].
+
+- **Identificadores**: vêm de `janus list`, com a saída de erro descartada. O adaptador não percorre a pasta de modelos nem lê o manifesto. Os identificadores saem crus, um por linha, sem descrição; nunca têm tabulação nem quebra de linha, porque o núcleo ignora os nomes com caractere de controle ([[#O que conta como modelo]]). Quem os escapa ao inserir na linha é o fish, que também os casa pelo começo ou, sem casamento pelo começo, por qualquer trecho do que foi digitado.
+- **O que cada `Tab` oferece**:
+
+| Linha digitada | Oferece |
+|---|---|
+| `janus ` | `list`, `new` e `show`, com descrição |
+| `janus -` | `--hold`, `--help` e `--version` |
+| `janus list -` | `--json` e `--help` |
+| `janus new ` | os identificadores |
+| `janus new -` | `--dir`, `--name` e `--help` |
+| `janus new <id> -` | as opções que ainda faltam, entre `--dir` e `--name` |
+| `janus new … --dir ` ou `--dir=` | só pastas |
+| `janus new … --name ` | nada: o nome é livre |
+| `janus show ` | os identificadores |
+| `janus show -` | `--help` |
+| `janus new -- ` e `janus show -- ` | todos os identificadores, inclusive os começados por `-` |
+
+- **Só o que o `janus` aceitaria** ([[decisions#DE-39 — O Tab do fish só oferece o que o janus aceitaria, e fica em silêncio na falha|DE-39]]): as palavras já digitadas são lidas com `commandline -xpc`. O subcomando é a primeira palavra depois de `janus` que não é opção. O identificador sai uma vez só, e o valor de `--dir` e de `--name`, separado da opção, não conta como identificador. Cada opção sai uma vez; `--help`, só como a única palavra depois do subcomando; `--hold`, `--help` e `--version`, só como a única palavra depois de `janus`, e nada sai depois deles. Antes de `--`, a palavra começada por `-` só completa opções; depois, só identificadores. O `__preview` nunca aparece.
+- **Falha**: quando o `janus list` falha ou não há modelos, nenhum identificador sai, e nada vai para a saída de erro, que sairia por cima da linha digitada. Os subcomandos e as opções continuam saindo. O `README.md` da integração manda rodar `janus list` para ver o erro.
+- **Textos**: as descrições dos subcomandos e das opções, em português, moram no próprio arquivo.
+- **Instalação na máquina do autor**: o arquivo `conf.d/janus.fish` do pacote `terminal` do dotfiles (`~/dotfiles/terminal/.config/fish`, destino do link `~/.config/fish`) acrescenta `$HOME/Projetos/dev/janus/janus/integrations/fish/completions`, no worktree da `main`, ao começo do `fish_complete_path`, se a pasta existir ([[decisions#DE-41 — Na máquina do autor, o fish lê a completação da main pelo fish_complete_path|DE-41]]). Em outra máquina, vale a mesma linha com o caminho do repositório, ou uma cópia de `janus.fish` em `~/.config/fish/completions/`.
+
 ## Tratamento de erros
 
 | Situação | Modo interativo | Contrato (`list` / `new` / `show`) |
@@ -488,11 +523,22 @@ info.dev/react; script; simple.html
 7. Rodar `:JanusFill` de novo, no buffer que agora tem conteúdo. Aparece o aviso, sem o seletor, e nada muda.
 8. Num buffer vazio, rodar `:JanusFill` e escolher um modelo binário. Aparece o aviso, e o buffer continua vazio.
 
+### Roteiro de verificação manual: fish
+
+Num fish interativo, com a completação carregada e a pasta de modelos de teste numa pasta temporária. O `complete -C` dos testes devolve os candidatos, mas não insere nenhum na linha: o roteiro confere a inserção.
+
+1. Numa pasta vazia com duas subpastas, digitar `janus ` e teclar `Tab`. Aparecem `list`, `new` e `show`, com descrição.
+2. Digitar `janus new contes` e teclar `Tab`. A linha passa a ter o identificador da contestação, escapado. Acrescentar ` --name x` e dar `Enter`: nasce `x.tex`, e o caminho dele é impresso.
+3. Digitar `janus new <id> --dir ` e teclar `Tab`. Aparecem só as duas subpastas.
+4. Digitar `janus show simple` e teclar `Tab` e `Enter`. Sai o conteúdo de `info.dev/react; script; simple.html`, com o código 0.
+5. Com modelos cujos nomes têm `$`, `*`, aspas, `(` e `~` no começo, completar cada um depois de `janus show ` e dar `Enter`. Todos saem com o código 0.
+6. Depois da instalação, num fish novo com a configuração do autor, digitar `janus new ` e teclar `Tab`. Aparecem os modelos da pasta de modelos do autor.
+
 ## Testes
 
 - **Núcleo e linha de comando**: automatizados, cobrindo os cenários 01 a 17 e 24 a 26 e os casos de borda de [[#Contratos e formatos]] (itens ocultos, links simbólicos, ordem da listagem, cada regra de nome, cada código de saída e a ordem de verificação entre eles).
 - **Modo interativo**: automatizado com substitutos para o seletor e para o campo de nome, cobrindo os cenários 18 a 23.
-- **Integrações**: verificação manual pelos dois roteiros acima. O plugin do neovim também tem testes automatizados, em modo headless, sem framework, rodados na versão instalada e no neovim 0.10: `nvim --clean --headless -l integrations/nvim/tests/run.lua`, a partir da raiz do repositório ([[decisions#DE-29 — O plugin do neovim tem testes headless, sem framework|DE-29]]).
+- **Integrações**: verificação manual pelos três roteiros acima. O plugin do neovim também tem testes automatizados, em modo headless, sem framework, rodados na versão instalada e no neovim 0.10: `nvim --clean --headless -l integrations/nvim/tests/run.lua`, a partir da raiz do repositório ([[decisions#DE-29 — O plugin do neovim tem testes headless, sem framework|DE-29]]). A completação do fish também, rodados no fish instalado e no 4.0: `fish --no-config integrations/fish/tests/run.fish`, a partir da raiz ([[decisions#DE-40 — A integração do fish tem testes headless, sem framework, no fish 4.0 e no instalado|DE-40]]).
 - Os testes montam a pasta de modelos em pasta temporária. Nenhum teste lê a pasta de modelos real nem a pasta pessoal do usuário.
 
 ## Fora do escopo
@@ -615,3 +661,4 @@ Documentação consultada: [atalhos e comando `shell` do yazi](https://yazi-rs.g
 - **2026-11-21**: na revisão da primeira tarefa de [[roadmap|RM-01.03]], a completação do `:Janus` passou a escapar os espaços ([[decisions#DE-32 — A completação do :Janus escapa os espaços|DE-32]]): o neovim só passa à função de completar o trecho depois do último espaço sem escape, e sem o escape a completação não descia numa pasta com espaço. Na revisão da segunda tarefa, o escape passou a ser o do `fnameescape`, porque `$`, `[` e `\` no nome não voltavam iguais pelo `expand()`, e o `expand()` passou a ignorar o `'wildignore'`, que mandava o arquivo para o diretório de trabalho ([[decisions#DE-33 — A pasta do :Janus volta igual da completação e ignora o 'wildignore'|DE-33]]). Na revisão da terceira, as notificações passaram a levar só o motivo, o `janus` morto por um sinal passou a ser falha, e o `:edit` que falha com o buffer aberto passou a ser um aviso ([[decisions#DE-34 — As notificações do plugin dizem o motivo, sem o contexto interno do neovim|DE-34]]). O contrato do binário não mudou.
 - **2026-11-26**: no desenho de [[roadmap|RM-02.01]], o contrato ganhou `janus show <id>`, que imprime o conteúdo do modelo byte a byte ([[decisions#DE-35 — O conteúdo do modelo sai por janus show, byte a byte|DE-35]]), e o plugin do neovim ganhou `:JanusFill`, que preenche o buffer vazio com esse conteúdo ([[decisions#DE-36 — O :JanusFill só preenche um buffer vazio|DE-36]], [[decisions#DE-37 — Modelo binário ou vazio não vai para o buffer|DE-37]]). Mudanças nesta spec: a tabela da linha de comando, a seção de `janus show`, a ordem de verificação do `show`, os cenários 24 a 26, a seção do `:JanusFill`, o fluxo do neovim e os passos 6 a 8 do roteiro manual do neovim. A prévia continua interna. Mudança de contrato: o subcomando novo; `list` e `new` não mudaram.
 - **2026-11-26**: na revisão da TK-34 de [[roadmap|RM-02.01]], a troca de `\r\n` por `\n` no `:JanusFill` passou a ser feita pelo plugin, uma vez só, na saída crua do `janus`, porque o `text = true` do `vim.system` troca por pedaço lido: um `\r\n` partido entre dois pedaços de 64 KiB deixava um `\r` no buffer, e a troca repetida apagava o `\r` solto antes de um `\r\n` ([[decisions#DE-36 — O :JanusFill só preenche um buffer vazio|DE-36]]). O contrato do binário não mudou.
+- **2026-12-02**: no desenho de [[roadmap|RM-02.02]], o fish ganhou a completação do `janus`: os subcomandos, as opções e, em `new` e `show`, os identificadores de `janus list` ([[decisions#DE-38 — O autocompletar do fish é um arquivo de completação que só usa janus list|DE-38]]), oferecidos só onde o `janus` os aceitaria e em silêncio na falha ([[decisions#DE-39 — O Tab do fish só oferece o que o janus aceitaria, e fica em silêncio na falha|DE-39]]), com testes headless no fish instalado e no 4.0 ([[decisions#DE-40 — A integração do fish tem testes headless, sem framework, no fish 4.0 e no instalado|DE-40]]) e, na máquina do autor, carregada da `main` pelo `fish_complete_path` ([[decisions#DE-41 — Na máquina do autor, o fish lê a completação da main pelo fish_complete_path|DE-41]]). Mudanças nesta spec: a seção do fish, o fluxo do fish, o roteiro manual do fish, a pasta `integrations/fish/` na estrutura, o fish no diagrama, nos componentes e nos dois níveis de integração, os testes das integrações e a linha da completação na tabela do que foi conferido. Os requisitos ganharam o módulo `FISH`, em [[fish|requisitos do fish]]. O contrato não mudou.

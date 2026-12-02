@@ -33,5 +33,6 @@ Os termos do domínio do Janus. A coluna Inglês dá o nome do termo no código,
 | **Campo de nome** | *name prompt* | Onde o usuário confirma ou edita o nome, a partir de um valor inicial. |
 | **Prévia** | *preview* | O que aparece ao lado do seletor do `fzf`: o conteúdo do modelo, ou um aviso se ele for binário ou vazio. |
 | **Preencher** | *fill* | No neovim, trocar o buffer vazio pelo conteúdo de um modelo, com `:JanusFill`. |
-| **Adaptador** | *adapter* | O código que liga outro programa (yazi, neovim) ao Janus. |
+| **Adaptador** | *adapter* | O código que liga outro programa (yazi, neovim, fish) ao Janus. |
 | **Integração** | *integration* | A ligação de um programa ao Janus: o adaptador e as instruções de instalação, em `integrations/<programa>/`. |
+| **Completação** | *completion* | No fish, o que o `Tab` oferece ao digitar um comando `janus`: subcomandos, opções e identificadores. |
