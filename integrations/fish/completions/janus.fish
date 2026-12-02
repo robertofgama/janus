@@ -92,6 +92,25 @@ function __janus_offers --argument-names sub option
     end
 end
 
+# __janus_ids imprime os identificadores de janus list quando new ou show ainda esperam o
+# identificador. A saída de erro é descartada: na falha, o Tab fica em silêncio, em vez de
+# escrever por cima da linha. Antes do --, a palavra começada por - só completa opções, e
+# o identificador começado por - fica de fora, porque o janus só o aceita depois do --
+# (FR-CLI-02).
+function __janus_ids
+    set -l state (__janus_parse)
+    contains -- $state[1] new show; and test $state[3] = 0; and test $state[5] = none; or return 0
+    # Sem o janus no PATH, o fish escreveria "Unknown command" por cima da linha, e o
+    # 2>/dev/null não pega esse erro, que é do próprio fish.
+    command -q janus; or return 0
+    if test $state[4] = 1
+        janus list 2>/dev/null
+    else if not string match -q -- '-*' "$(commandline -ct)"
+        janus list 2>/dev/null | string match -v -- '-*'
+    end
+    return 0
+end
+
 # __janus_dirs imprime as pastas que completam o valor de --dir, nas formas --dir pasta e
 # --dir=pasta.
 function __janus_dirs
@@ -116,3 +135,6 @@ complete -c janus -n '__janus_offers new dir' -l dir -x -a '(__janus_dirs)' -d '
 complete -c janus -n '__janus_offers new name' -l name -x -d 'nome do arquivo'
 complete -c janus -n '__janus_offers new help' -l help -d 'mostra a ajuda do new'
 complete -c janus -n '__janus_offers show help' -l help -d 'mostra a ajuda do show'
+
+# Os identificadores, em new e show.
+complete -c janus -a '(__janus_ids)'

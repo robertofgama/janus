@@ -151,5 +151,80 @@ else
     result 'keeps only janus.fish in the completions dir (NFR-FISH-01)' "obtido: $files"
 end
 
+# FR-FISH-02: os identificadores, uma vez só.
+
+check 'offers the ids in new (FR-FISH-02)' 'janus new ' $IDS
+check 'offers the ids in show (FR-FISH-02)' 'janus show ' $IDS
+check 'matches the ids anywhere in the word (FR-FISH-02)' 'janus new contes' 'direito/01.2. Civ. Contestação.tex'
+check 'offers the ids after the --dir value (FR-FISH-02)' 'janus new --dir pasta ' $IDS
+check 'offers the ids after the --name value (FR-FISH-02)' 'janus new --name x ' $IDS
+check 'offers no second id after an escaped id (FR-FISH-02)' 'janus new Empty\ Bash '
+check 'offers no second id after a quoted id (FR-FISH-02)' "janus show 'Empty Bash' "
+check 'offers no second id after the --dir value and an id (FR-FISH-02)' 'janus new --dir pasta Empty\ Bash '
+check 'offers no id in list (FR-FISH-02)' 'janus list '
+check 'offers nothing after an extra word in list (FR-FISH-02)' 'janus list new '
+# A variável vazia some, como some para o janus, que recebe só new.
+check 'reads the words expanded, as janus gets them (FR-FISH-02)' 'janus new $nada ' $IDS
+
+# FR-FISH-03: o identificador começado por - e o --.
+
+check 'offers the id that starts with - in new only after -- (FR-FISH-03)' 'janus new -- ' $IDS $DASH
+check 'offers the id that starts with - in show only after -- (FR-FISH-03)' 'janus show -- ' $IDS $DASH
+check 'offers only options for a word starting with - (FR-FISH-03)' 'janus new -' --dir --name --help
+check 'offers only ids for a word starting with - after -- (FR-FISH-03)' 'janus new -- -' $DASH
+check 'offers no id for a word starting with - before -- (FR-FISH-03)' 'janus new --dir p --name n -'
+
+# FR-FISH-05: a falha fica em silêncio, e as opções continuam.
+
+mkdir -p $tmp/manifesto-invalido $tmp/vazia
+echo modelo >$tmp/manifesto-invalido/a.txt
+echo '[names' >$tmp/manifesto-invalido/.janus.toml
+for case in manifesto-invalido nao-existe vazia
+    set -lx XDG_TEMPLATES_DIR $tmp/$case
+    check "offers no id when janus list fails or is empty: $case (FR-FISH-05)" 'janus new '
+    check "still offers the options: $case (FR-FISH-05)" 'janus new -' --dir --name --help
+end
+# Com a completação já carregada, o janus some do PATH: o fish não pode escrever o
+# "Unknown command" por cima da linha.
+mkdir -p $tmp/sem-janus
+set -g prelude "complete -C 'janus ' >/dev/null; set -x PATH $tmp/sem-janus"
+check 'offers no id when janus leaves the PATH (FR-FISH-05)' 'janus new '
+set -g prelude
+
+# FR-FISH-06: o identificador escapado conta como uma palavra só, nos dois estilos de escape
+# do fish: com aspas e com barra invertida, que é o que o Tab insere.
+for id in $IDS
+    set -l forms (string escape -- $id)
+    set -l backslash (string escape --no-quoted -- $id)
+    contains -- $backslash $forms; or set -a forms $backslash
+    for escaped in $forms
+        check "takes the escaped id as one word: $escaped (FR-FISH-06)" "janus new $escaped -" --dir --name
+    end
+end
+
+# NFR-FISH-03: o janus só roda quando o Tab pede identificadores. Um janus falso registra
+# cada chamada.
+mkdir -p $tmp/falso
+printf '#!/bin/sh\necho "$*" >>%s\n' (string escape -- $tmp/chamadas) >$tmp/falso/janus
+chmod +x $tmp/falso/janus
+begin
+    set -lx PATH $tmp/falso $PATH
+    for line in 'janus ' 'janus -' 'janus list -' 'janus new -' 'janus new x --dir '
+        complete_line $line >/dev/null
+    end
+    if test -e $tmp/chamadas
+        result 'does not run janus outside the ids (NFR-FISH-03)' "chamadas: $(string join ' | ' <$tmp/chamadas)"
+    else
+        result 'does not run janus outside the ids (NFR-FISH-03)'
+    end
+    complete_line 'janus new ' >/dev/null
+    set -l calls (cat $tmp/chamadas 2>/dev/null)
+    if test "$calls" = list
+        result 'runs janus list for the ids (NFR-FISH-03)'
+    else
+        result 'runs janus list for the ids (NFR-FISH-03)' "chamadas: $(string join ' | ' -- $calls)"
+    end
+end
+
 echo "$count testes, $failures falhas"
 test $failures = 0; and quit 0; or quit 1
