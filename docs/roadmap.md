@@ -14,8 +14,6 @@ Para onde o Janus vai, em entregas. O que cada entrega precisa fazer está espec
 
 ### RM-02 — Depois do MVP
 
-- **RM-02.02** ⬜ — **Autocompletar no fish** para `janus new`. (registrada em 2026-11-09)
-  - *Depende de:* RM-01.01.
 - **RM-02.03** ⬜ — **Cursor no arquivo criado**, no yazi. (registrada em 2026-11-09)
   - *Depende de:* RM-01.02.
 - **RM-02.04** ⬜ — **Abrir no editor** logo após criar pelo terminal. (registrada em 2026-11-09)
@@ -41,3 +39,5 @@ Para onde o Janus vai, em entregas. O que cada entrega precisa fazer está espec
 - **RM-02.01** ✅ — **Preencher o buffer atual no neovim.** Subcomando público `janus show <id>`, que imprime o conteúdo de um modelo, e um comando do plugin que despeja esse conteúdo no buffer. (registrada em 2026-11-09; resolvida em 2026-11-26)
   - *Por que aqui:* é a primeira evolução pedida pelo autor ([[decisions#DE-07 — No neovim, criar o arquivo e abrir|DE-07]]).
   - *Depende de:* RM-01.03.
+- **RM-02.02** ✅ — **Autocompletar no fish** para `janus new` e `janus show`: os subcomandos, as opções e os identificadores dos modelos no `Tab`, com testes headless no fish 4.0 e no instalado. (registrada em 2026-11-09; resolvida em 2026-12-02)
+  - *Depende de:* RM-01.01.

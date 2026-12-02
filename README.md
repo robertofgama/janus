@@ -8,7 +8,7 @@ Ferramenta de linha de comando que leva o "Criar novo documento" do gerenciador 
 
 ## Estado
 
-O MVP está pronto: núcleo, terminal, yazi e neovim ([RM-01.01 a RM-01.03](docs/roadmap.md)). Depois dele, o neovim ganhou o `:JanusFill`, que preenche o buffer vazio com um modelo (RM-02.01). As próximas entregas estão no roadmap.
+O MVP está pronto: núcleo, terminal, yazi e neovim ([RM-01.01 a RM-01.03](docs/roadmap.md)). Depois dele, o neovim ganhou o `:JanusFill`, que preenche o buffer vazio com um modelo (RM-02.01), e o fish, a completação do `janus`, com os identificadores dos modelos no `Tab` (RM-02.02). As próximas entregas estão no roadmap.
 
 ## Documentação
 
